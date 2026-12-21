@@ -1,0 +1,27 @@
+# STATUS — Historical Narrative Log
+
+> Rolling history, newest first. The live state lives in `SPRINT_STATE.md` — this
+> file records what already shipped. Append a new entry at the TOP when a sprint
+> closes; never rewrite old entries (correct them with a dated addendum line).
+
+<!-- Entry format — 5 lines max per sprint:
+     1. **Sprint <ID> — <title> (DEPLOYED `<sha>`, <date>).** What shipped, one sentence.
+     2. Evidence: closeout report link (docs/reports/...).
+     3. Deviations from plan (or "none").
+     4. (optional) Key follow-up spawned, with its SPRINT_STATE.md "Next up" number.
+     5. (optional) One-line risk/regression note if anything got worse.
+-->
+
+## Sprint {{SPRINT_ID}} — {{TITLE}} (DEPLOYED `{{SHA}}`, {{YYYY-MM-DD}})
+
+- **{{WHAT_SHIPPED_ONE_SENTENCE}}**
+- Evidence: `docs/reports/{{YYYY-MM-DD}}-sprint-{{SPRINT_ID}}-closeout.md`
+- Deviations: {{DEVIATIONS_OR_NONE}}
+
+## Sprint {{PREVIOUS_SPRINT_ID}} — {{TITLE}} (DEPLOYED `{{SHA}}`, {{YYYY-MM-DD}})
+
+- **{{WHAT_SHIPPED_ONE_SENTENCE}}**
+- Evidence: `docs/reports/{{YYYY-MM-DD}}-{{DESCRIPTOR}}.md`
+- Deviations: {{DEVIATIONS_OR_NONE}}
+
+<!-- Adapting to other agents: see https://github.com/rosskovt/agent-governance-framework/blob/main/ADAPTING.md -->

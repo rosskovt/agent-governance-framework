@@ -1,0 +1,95 @@
+# DRAFT Plan: {{SPRINT_NAME}}
+
+> **NEVER-AUTO-DISPATCH** — this is a DRAFT for stakeholder/lead review only. It must
+> be explicitly approved before any executor is dispatched.
+
+Intake: lead {{WHO}} · executor {{WHO}} · reviewers {{N_AND_WHO}} · proof {{COMMAND_OR_CHECK}}
+Reviewers: {{N}} — {{NAMES_OR_REASON}}
+
+<!-- 0, 1 or 2. Default 1; 2 for data, schema, security, production or spend; 0 only for
+     docs or trivial work, with the reason. A reviewer is never the author. -->
+
+## Context
+
+<!-- Why this sprint, what it addresses, intended outcome. 2-4 bullets, no prose walls. -->
+
+- {{WHY_NOW}}
+- {{WHAT_IT_ADDRESSES}}
+- {{INTENDED_OUTCOME}}
+
+## Embedded specs
+
+<!-- Put the FULL spec, fixtures, and any user-facing copy INLINE here — never
+     "see other doc". A reviewer must be able to judge the plan from this file alone. -->
+
+- Spec: {{FULL_SPEC_INLINE}}
+- Fixtures: {{FIXTURES_INLINE}}
+- User-facing copy (verbatim, in the product language): {{COPY_INLINE}}
+
+## Tasks (per-task RED/GREEN)
+
+<!-- Problem statements must be file:line-grounded — "the bug" is not a problem statement.
+     Tests must be concrete failing assertions, not "add tests for X". -->
+
+### Task {{T1}} — {{TITLE}}
+
+- **Problem:** {{FILE}}:{{LINE}} — {{GROUNDED_PROBLEM_STATEMENT}}
+- **Design:** {{NUMBERED_STEPS_CITING_EXACT_FILES_AND_FUNCTIONS}}
+- **Tests (red first):** {{CONCRETE_FAILING_ASSERTION}} <!-- e.g. `expect(total).toBe(3)` currently returns 0 -->
+- **Status:** red ☐ / green ☐
+
+### Task {{T2}} — {{TITLE}}
+
+- **Problem:** …
+- **Design:** …
+- **Tests (red first):** …
+- **Status:** red ☐ / green ☐
+
+## Pre-mortem (mandatory for fix plans)
+
+<!-- Do not answer the stakeholder with "you are right": state the cause and the fix.
+     Then answer three lines: after this ships, what fails next, and why?
+     Fix the class, not the seen cases. Cover the whole failure class, or name the
+     open risk in one line. Reviewer rejects a fix plan without this section. -->
+
+- After this ships, what fails next: {{NEXT_FAILURE}}
+- Why: {{WHY_IT_FAILS_NEXT}}
+- Failure class covered, or the open risk in one line: {{ERROR_CLASS_OR_OPEN_RISK}}
+
+## State simulation (mandatory for any plan touching data/schema/env/deploy)
+
+<!-- Reviewer rejects vague answers. 5 lines. -->
+
+- Primary user-facing surface (e.g. `/products/{{CATEGORY}}`) AFTER vs BEFORE: {{...}}
+- Admin/ops surface AFTER: {{...}}
+- Count delta on the primary affected table/resource (e.g. `orders.archived_at IS NOT NULL`): {{BEFORE_N}} → {{AFTER_N}}
+- Which entity GETS WORSE under this plan (name one — "none" must be justified): {{...}}
+- Recovery path if dispatch goes wrong (cite the private backup and its sanitized receipt): {{...}}
+
+## Decision rules (halt-free plans)
+
+<!-- IMPROVEMENT over "pending human decision" checklists: every open question is
+     converted into a default rule the executor applies WITHOUT stopping.
+     Stakeholder input happens at exactly two points: plan review (now) and closeout.
+     "Ask mid-sprint" is a plan defect. -->
+
+- If {{CONDITION_1}} <!-- e.g. "the migration affects >20% of rows" --> then {{DEFAULT_A}} else {{DEFAULT_B}}.
+- If {{CONDITION_2}} <!-- e.g. "the third-party API returns an unexpected shape" --> then {{DEFAULT_A}} else {{DEFAULT_B}}.
+- If a task turns out to require mutating existing rows when this plan claimed
+  additive-only: STOP the task, return a concerns report — this is the one hard halt.
+
+## Out-of-scope backlog
+
+<!-- Name deferred work explicitly so it isn't silently dropped. One line each: item + why deferred. -->
+
+- {{DEFERRED_ITEM}} — {{WHY_OUT_OF_SCOPE_THIS_SPRINT}}
+
+## Verification
+
+<!-- How each task is proven end-to-end: exact commands, routes, assertions. -->
+
+- {{T1}}: {{COMMAND_OR_ROUTE_AND_EXPECTED_RESULT}}
+- {{T2}}: {{COMMAND_OR_ROUTE_AND_EXPECTED_RESULT}}
+- Full gate run: `{{TEST_COMMAND}}` + `{{TYPECHECK_COMMAND}}` + `{{LINT_COMMAND}}` + `{{BUILD_COMMAND}}`
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

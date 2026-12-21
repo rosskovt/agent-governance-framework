@@ -1,0 +1,29 @@
+<!-- agf:level-3 -->
+## Full governance rules (Advanced, level 3)
+
+@.claude/rules/session-handoff.md
+
+### Project memory
+
+- **At session start:** read `SPRINT_STATE.md` first, then `memory/MEMORY.md` (the index), before planning or editing.
+- **Add a learning:** a new typed file in `memory/` (`feedback_*`, `project_*`, `reference_*`, `user_*`) **plus one index line** in `memory/MEMORY.md`.
+- **Correct a learning:** edit the existing memory file; never create a second version of the same lesson.
+- **Never restate rule bodies here.** This file links to the memory — the memory is the single source.
+- **Validate:** `scripts/check-memory-index.sh [--claude-symlink] [--instruction-sync]` checks frontmatter, index lines in both directions, the private-path symlink, and byte-identical instruction files.
+
+### Worktrees
+
+Run `scripts/worktree-preflight.sh` before an agent starts in a new worktree, so the guardrails are present there too.
+
+### Skills routing table
+
+<!-- Map trigger phrases to the skill file the agent must read BEFORE acting. -->
+
+| Trigger | Skill path |
+|---|---|
+| A script, migration, or admin action is about to mutate more than 5 rows | `.claude/skills/data-mutation-sentinel/SKILL.md` |
+| After any merge or deploy, or when reporting project state | `.claude/skills/tracker-steward/SKILL.md` |
+| Triaging PR comments, review findings, or audit lists | `.claude/skills/review-triage-validation/SKILL.md` |
+| Session start as lead, before planning or delegating multi-step work | `.claude/skills/lead-agent-operating-mode/SKILL.md` |
+
+<!-- /agf:level-3 -->

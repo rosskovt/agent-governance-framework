@@ -1,0 +1,7 @@
+# Every level section text that a release shipped: <level> <git hash-object of the section> <first version>.
+# install.sh uses it to tell an old, unedited section from an edited one. Never remove a line.
+1 0ed78df6019cbd266af9fb9cb9c16a6d5a4f8681 v0.2.0
+1 dec93d06e270f74feb7a42be5be95e7ea83a32df v0.6.0
+2 cde8dcf5f7b6c98d0c3a517b24767b7857c41cb9 v0.2.0
+2 c25dd769cff4cafce2864be8cb437981e3aa672e v0.6.0
+3 c6d0341c00b367366ec6ac5c683e136b95ce9e51 v0.2.0

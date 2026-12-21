@@ -1,0 +1,32 @@
+<!-- SINGLE-SOURCE RULE: learnings live ONLY in memory files like this one.
+     The agent instruction file (CLAUDE.md / AGENTS.md) carries a pointer to
+     MEMORY.md, never copies — copies drift. -->
+---
+name: {{KEBAB_SLUG}}
+description: {{ONE_LINE_USED_FOR_RECALL_RELEVANCE}}
+metadata:
+  type: project
+---
+
+# {{TITLE}}
+
+<!-- Ongoing work, goals, and constraints NOT derivable from code or git
+     history: decisions made in conversation, deadlines, kill criteria,
+     external commitments, deliberately-deferred work. If a future session
+     could reconstruct it from the repo, it does not belong here. -->
+
+**State as of {{YYYY-MM-DD}}:** {{WHERE_THE_WORK_STANDS}}
+<!-- Absolute dates only — never "currently" or "next week" without a date. -->
+
+**Goal:** {{WHAT_DONE_LOOKS_LIKE_AND_BY_WHEN}}
+
+**Constraints:**
+
+- {{CONSTRAINT_OR_DECISION_WITH_DATE_IT_WAS_SET}}
+- {{CONSTRAINT_OR_DECISION_WITH_DATE_IT_WAS_SET}}
+
+**Open items:** {{WHAT_IS_DEFERRED_AND_WHY}}
+
+<!-- Link related memories with [[name]] wiki-links, e.g. [[{{RELATED_SLUG}}]]. -->
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

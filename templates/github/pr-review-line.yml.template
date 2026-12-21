@@ -1,0 +1,52 @@
+name: PR Review Line
+
+# Optional. Every PR body must hold one review line (see the Review section of
+# pull_request_template.md.template). Copy this file to
+# .github/workflows/pr-review-line.yml and the verifier to
+# scripts/check-pr-review-line.sh; the paths below assume that layout.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  # A newer body edit or push cancels the previous run.
+  group: pr-review-line-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review-line:
+    runs-on: ubuntu-latest # a self-hosted label works too: read the note below
+    timeout-minutes: 2
+    steps:
+      # Run the verifier from the base commit, never from the PR's own code:
+      # a PR could otherwise change the script that judges it.
+      # No actions/checkout on purpose. A self-hosted runner shares one
+      # checkout folder between jobs. A sparse checkout there stays in
+      # .git/config and leaves every later job an almost empty tree. Fetch the
+      # one file into RUNNER_TEMP instead.
+      - name: Check the PR body for a review line or a lead override
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VERIFIER_PATH: scripts/check-pr-review-line.sh
+        run: |
+          verifier="$RUNNER_TEMP/check-pr-review-line.sh"
+          status=$(curl -sS -o "$verifier" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/$REPO/contents/$VERIFIER_PATH?ref=$BASE_SHA")
+          if [ "$status" = "404" ]; then
+            echo "::notice::Verifier not on the base branch yet (first PR). Skipping."
+            exit 0
+          fi
+          if [ "$status" != "200" ]; then
+            echo "::error::Could not fetch the verifier from the base commit (HTTP $status)."
+            exit 1
+          fi
+          bash "$verifier"

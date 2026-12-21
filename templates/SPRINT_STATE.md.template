@@ -1,0 +1,54 @@
+current_sprint: "none yet"
+default_branch: "{{BRANCH}}"
+deployed_sha: "none yet" <!-- Deployed truth comes from the deployment target (e.g. `readlink <deploy-path>/current` or your platform's release API), NOT from this file. This value drifts — verify, don't trust. Fill this on the first deploy. -->
+product_code_sha: "{{SHORT_SHA}}" <!-- tip of merged product code on the default branch -->
+deployed_date: "none yet"
+last_verified: "{{YYYY-MM-DD}}"
+
+# SPRINT_STATE — Single Live State
+
+> **This is the one live source of truth.** Read this first, in 5 seconds.
+> `STATUS.md` = rolling historical narrative. Anything else claiming to track status is deprecated.
+
+## Now
+
+<!-- 3-8 bullets max. Newest first. Each bullet: what is live/merged/pending RIGHT NOW,
+     with SHAs and dates. Rotate entries older than ~2 weeks into an archive file
+     under docs, verbatim. -->
+
+- {{YYYY-MM-DD}}: Agent Governance Framework installed.
+
+## Active dispatches
+
+<!-- One line per in-flight executor dispatch: <sprint-id>, <executor>,
+     MODE: <REVIEW-ONLY|EXECUTE>, branch <branch>, <dispatch-doc>.
+     Empty is a valid (and good) state — delete stale rows aggressively. -->
+
+- none yet
+
+## Open gates
+
+<!-- Gates that are built-but-not-enforcing, advisory, or blocked: <gate-name>,
+     <status-and-blocker>, <gate-spec>. Link the spec. -->
+
+- none yet
+
+## Next up
+
+<!-- Committed follow-ups. Every item must cite its source doc:
+     <follow-up-number>. <follow-up> — source: <source-doc>.
+     This is NOT a wish list — items enter via plan closeouts or explicit stakeholder
+     decisions. -->
+
+- none yet
+
+## How to keep this fresh
+
+Update the frontmatter + **Now** on every merge/deploy — as a release-gate step, not
+aftercare. `deployed_sha` here is a cache of the deployment target's truth; any
+freshness gate should compare it against the actual deployed SHA and fail on drift.
+
+On every deploy, rotate **Now** entries older than ~2 weeks into an archive file
+under `docs` (verbatim). Hard cap: this file stays small (≤8KB) and **Now** stays ≤8 bullets.
+
+<!-- Adapting to other agents: see https://github.com/rosskovt/agent-governance-framework/blob/main/ADAPTING.md -->

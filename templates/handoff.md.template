@@ -1,0 +1,57 @@
+# Handoff — {{YYYY-MM-DD}}
+
+<!--
+Write a handoff when a major milestone ships and work remains, or when the
+optional context reminder fires. This file carries the reasoning a fresh session cannot
+rebuild — it is not a second state file ({{STATE_FILE}} keeps the live truth).
+Keep it under about a page, use absolute dates, and never overwrite an existing
+handoff: a second one on the same day becomes {{YYYY-MM-DD}}-2.md.
+Delete these instruction comments once the file is written.
+-->
+
+## What happened
+
+<!-- Plain narrative of this session's work, newest last: what was asked, what
+     was actually done, what was verified and how. Two or three short paragraphs;
+     link reports/PRs/SHAs rather than restating them. -->
+
+{{WHAT_HAPPENED}}
+
+## Decisions & rationale
+
+<!-- Decisions taken without the stakeholder in the loop, and why. One line
+     each: decision — reason — where it is recorded (ADR, plan, commit). A
+     decision that is not written down here gets relitigated by the next session. -->
+
+- {{DECISION}} — {{RATIONALE}} ({{WHERE_RECORDED}})
+
+## Trade-offs & risks
+
+<!-- What this work costs, what it could break, and which entity gets worse.
+     Include any gate or check that is currently red or skipped. -->
+
+- {{TRADEOFF_OR_RISK}}
+
+## Open questions
+
+<!-- Unresolved questions and the default the next session should take if no one
+     answers. "None" is a valid entry. -->
+
+- {{OPEN_QUESTION}} — if unanswered: {{DEFAULT}}
+
+## Files touched
+
+<!-- The actual paths (and branches) this session changed, so the next session
+     can re-verify without re-reading the whole log. -->
+
+- {{PATH_OR_BRANCH}}
+
+## Pickup prompt
+
+<!-- Self-contained, under 150 words, second person, names the repo, the branch
+     and the concrete next step. A fresh session with no context must be able to
+     paste this and start working. The second block is the copy-paste form. -->
+
+{{PICKUP_PROMPT}}
+
+> {{PICKUP_PROMPT_COPY_PASTE}}

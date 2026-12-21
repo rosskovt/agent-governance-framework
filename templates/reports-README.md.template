@@ -1,0 +1,38 @@
+# Reports
+
+<!-- Drop this file into a project's docs/reports/. It defines the naming
+     convention and the two hard rules for this directory. -->
+
+## Naming convention
+
+`YYYY-MM-DD-<type>-<descriptor>.md` — date first so the directory sorts
+chronologically; type second so a glob finds all reports of one kind.
+
+Example: `2026-03-14-review-payment-refactor.md`
+
+## Type vocabulary
+
+| Type | Meaning |
+|---|---|
+| `review` | REVIEW-ONLY dispatch findings — concerns report returned before any EXECUTE step |
+| `closeout` | Sprint closeout evidence — task-to-commit mapping, gate results |
+| `audit` | Point-in-time inspection of existing state (data quality, security, config) |
+| `assessment` | Forward-looking evaluation of an option, pipeline, or proposal |
+| `backup` | Sanitized receipt for a pre-mutation dump held in private storage outside the worktree. The dump itself never lands here. |
+
+Extend the vocabulary if needed, but add the new type to this table first.
+
+## Hard rules
+
+1. **Raw pre-mutation dumps never land here.** They go to protected private
+   storage outside the worktree (`AGF_PRIVATE_BACKUP_DIR`, else
+   `$HOME/private-backups/<project>`), in a `0700` directory with `0600` files
+   and a unique filename. No dump, no apply.
+2. **Refuse unsafe recovery.** Stop if that storage is missing or not writable,
+   if the dump is incomplete, or if the filename already exists. Reload the
+   dump into a temporary store and compare the affected rows BEFORE apply.
+3. **A `backup` report is a sanitized receipt only.** It carries the row count,
+   checksum, storage reference, and restore result. Never put emails, names,
+   tokens, or raw row values in it. Never overwrite an existing receipt.
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

@@ -1,0 +1,38 @@
+# ADR-{{NNNN}}: {{DECISION_TITLE_AS_A_SENTENCE}}
+
+- **Status:** {{Proposed | Accepted | Superseded by ADR-NNNN}} ({{YYYY-MM-DD}})
+- **Incident/need that motivated this:** {{ONE_SENTENCE}}
+  <!-- Mandatory. An ADR without a motivating incident or concrete need is opinion,
+       not a decision record — and will be relitigated forever. -->
+
+## Context
+
+<!-- 2-5 sentences. Name the realistic alternatives as (a), (b), (c) — a decision
+     with no alternatives considered is not a decision. -->
+
+{{THE_SITUATION_AND_THE_ALTERNATIVES_CONSIDERED}}
+
+## Decision
+
+<!-- One or two sentences, active voice. "We ship X as Y." Not "it was decided". -->
+
+{{WHAT_WE_DO}}
+
+## Consequences
+
+<!-- Honest ledger. At least one (−) — a decision with no downside wasn't a decision. -->
+
+- (+) {{BENEFIT_1}}
+- (+) {{BENEFIT_2}}
+- (−) {{COST_1}} Mitigated by {{MITIGATION_IF_ANY}}.
+- (−) {{COST_2}}
+
+## Relitigation notes
+
+<!-- The conditions under which this decision should be reopened — specific and
+     observable ("revisit if >50% of adopters ask for X"), not "revisit as needed".
+     This section is what stops the same debate from recurring every quarter. -->
+
+{{REOPEN_CONDITIONS}}
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

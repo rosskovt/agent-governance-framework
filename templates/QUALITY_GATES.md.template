@@ -1,0 +1,73 @@
+# QUALITY_GATES.md — Consolidated Enforceable Spec
+
+> One file that answers: which gates exist, where each is enforced, what it blocks,
+> and **which incident gave birth to it**. A gate without a birthing incident is a
+> candidate for deletion — gates are scar tissue, not decoration.
+>
+> Status legend: 🟢 enforced automatically (CI/hook, blocking) · 🟡 advisory
+> (runs but does not block, or agent-invoked by discipline) · 🔴 documented
+> process only (human/agent discipline, no automation).
+
+## A. Currently-enforced gates (verified {{YYYY-MM-DD}})
+
+<!-- Re-verify this table's Status column on a schedule; stale 🟢 claims are worse
+     than no table. The rows below are the framework's universal gates — keep the
+     ones you adopt, add your own, delete what you don't enforce. -->
+
+| Gate | Enforcement point | What it blocks | Birthing incident |
+|---|---|---|---|
+| TDD commit-order gate | CI on every PR (`{{CI_WORKFLOW_OR_SCRIPT}}`) | Impl commits (`fix`/`feat`/`refactor`/`chore`/`perf`) without a preceding `test:` commit carrying a `First-failing-output:` trailer; bare `[no-tdd]` bypass without an allow-listed reason + justification | Executor bundled test+fix into single commits, making "the test caught it" unverifiable |
+| Sprint closeout gate | CI on PR/push touching `docs/sprints/**` | Closeout docs missing required headings, TDD-table columns, or task-ID coverage | Sprint declared done with an evidence table that mapped to no real commits |
+| Closeout SHA truth-check | Closeout verifier, optionally run in CI | Missing commits, commits unreachable from HEAD, or Red not an ancestor of Fix | Fabricated or stale SHAs passed format-only checks. Recheck after a rebase. |
+| Destructive-write hook | Pre-write hook (`{{HOOK_PATH}}`) | Writes containing mass-destructive SQL/patterns (`DELETE FROM`, `UPDATE … SET … = NULL`, `TRUNCATE`, `DROP TABLE`, `--apply`) without an explicit `destructive-justified: <reason>` token | A plan framed a mass-NULL of production data as "soft-delete, fallback kicks in"; recovery needed a DB backup restore |
+| Deploy pipeline gate | CI deploy workflow | Deploys where typecheck/lint/test/build did not all pass first | Broken build reached the deploy target |
+| Tracker freshness | CI (advisory) | `SPRINT_STATE.md` drift vs actual deployed SHA; state-file size over cap | State file claimed a deploy that never happened; investigations trusted it |
+| PR claims check | CI | PR descriptions claiming verification ("tests pass", "verified on stage") without matching evidence | Closeout language outran the actual verification performed |
+
+**Gate classifiers fail toward running the gate.** Where a change classifier
+decides whether an expensive gate runs (visual regression, full suite, deploy
+checks), evaluate the must-run types first — stylesheets, tool configs, unknown
+or unrecognized types — and only then the exclusions. An exclusion list that
+runs first lets a real change skip the gate; an unrecognized file type counts
+as must-run.
+
+### Documented process gates (human/agent discipline — 🔴 unless automated)
+
+| Gate | Lives in | Enforces |
+|---|---|---|
+| Definition of Done | `CLAUDE.md` / `AGENTS.md` | Full test/typecheck/lint/build green + {{PROJECT_SPECIFIC_GATES}} before "done" |
+| Review-first dispatch | `CLAUDE.md` / `AGENTS.md` | Data/schema/env/deploy plans go REVIEW-ONLY before EXECUTE |
+| State simulation | plan template | Plans touching data must name surface delta, count delta, loser, recovery path |
+| Mass-mutation guardrails | `CLAUDE.md` + dispatch template | Pre-apply private dump outside the worktree · sanitized receipt in `docs/reports/` · `--expected-count` halt · refuse overwrite · restore verification |
+
+## B. Proposed gates (not yet built)
+
+<!-- Park gate ideas here with the incident that motivated them. Promote to Section A
+     only when actually enforced; never list aspirations as enforced. -->
+
+| Proposed gate | Would block | Motivating incident | Blocker |
+|---|---|---|---|
+| {{PROPOSED_GATE}} | {{WHAT_IT_WOULD_BLOCK}} | {{INCIDENT}} | {{WHY_NOT_BUILT_YET}} |
+
+## C. Gate-to-incident map (which gate would have caught what)
+
+<!-- The reverse index: for every named incident in your project's history, which
+     gate(s) now cover it. An incident with no covering gate is your next gate. -->
+
+| Named incident | Covering gate(s) |
+|---|---|
+| {{INCIDENT_1}} <!-- e.g. "mass-NULL of order metadata" --> | Destructive-write hook · state simulation |
+| {{INCIDENT_2}} <!-- e.g. "bundled test+fix commits" --> | TDD commit-order · closeout SHA truth-check |
+| {{INCIDENT_3}} <!-- e.g. "state-file drift" --> | Tracker freshness |
+
+## Appendix — Standing conventions (durable, but not ADRs)
+
+<!-- Small always-true rules that don't warrant a decision record. Examples: -->
+
+- Report naming: `docs/reports/YYYY-MM-DD-<type>-<descriptor>.md` (see `docs/reports/README.md`).
+- Sprint doc naming: `docs/sprints/YYYY-MM-DD-<slug>.md`.
+- After any rebase, closeout SHAs are dead — update the table and re-verify before push.
+- {{PROJECT_CONVENTION_1}}
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->
+<!-- Hook enforcement points differ per agent (Claude Code hooks vs Codex config vs plain git hooks); the CI gates are agent-agnostic. -->

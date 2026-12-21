@@ -1,0 +1,30 @@
+# Session handoff rule
+
+Long sessions degrade: planning slows, decisions get forgotten, and the agent
+grinds on instead of handing off. Write a handoff when either trigger fires.
+
+## Triggers
+
+1. **A major milestone ships and work remains.** A merge, a deploy, or a
+   completed phase of a plan — anything where a fresh session would otherwise
+   have to reconstruct the reasoning from a long log.
+2. **The context reminder fires, only if it is turned on.** {{HOOK_PATH}}
+   injects one message per session when live context crosses
+   HANDOFF_TOKEN_THRESHOLD in .claude/hooks.config (0 = off, and off is the
+   default). Writing the handoff is then the next unit of work.
+
+## Rules
+
+- **Finish the work unit first.** A handoff written mid-change leaves the repo
+  in a state nobody can pick up. Close the loop (or revert it cleanly) before
+  you write.
+- **Prefer a fresh session with a good handoff over grinding in a bloated one.**
+  Say so explicitly in your final message: recommend a fresh session and name
+  the handoff file.
+- **Write to {{HANDOFF_DIR}}/YYYY-MM-DD.md**, using [the handoff template]({{HANDOFF_TEMPLATE}}).
+  Never overwrite an existing handoff — add a numeric suffix ({{YYYY-MM-DD}}-2.md).
+- **One page, absolute dates.** State what happened, decisions and rationale,
+  trade-offs, open questions, files touched, and a self-contained pickup
+  prompt.
+- **The handoff is not the state file.** {{STATE_FILE}} stays the single live
+  truth; the handoff carries the session's reasoning and the next step.

@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# pre-push — git push-time TDD commit-order gate.
+#
+# Install  : copy to <repo>/.githooks/pre-push, chmod +x, then run
+#            `git config core.hooksPath .githooks` (same wiring as pre-commit).
+# Purpose  : catch TDD violations before they reach shared history:
+#            - a commit bundling test and source files proves no test ever
+#              failed (case study 03) — rejected unless its message carries
+#              "[no-tdd: <reason>]";
+#            - a source commit whose "Task: <id>" trailer has no earlier
+#              test-only commit carrying the same trailer — rejected.
+#            The closeout verifier (scripts/verify-closeout.sh) stays the
+#            final proof; this gate is the early catch.
+# Config   : TDD_TEST_PATTERN, TDD_SOURCE_PATTERN (grep -E against changed file
+#            paths; a path matching the test pattern wins), TDD_REQUIRE_TASK
+#            (1 = a missing "Task:" trailer fails instead of warning) from
+#            <repo-root>/.claude/hooks.config (see hooks.config.example).
+# Fail-open: missing config or unset patterns => warn on stderr and allow the
+#            push. Governance must never brick a checkout.
+# Scope    : files matching neither pattern (docs, configs, images) are
+#            ignored. Branch deletes and merge commits are skipped.
+set -u
+
+warn() { printf '[pre-push] %s\n' "$1" >&2; }
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { warn "not a git repo — skipping"; exit 0; }
+cd "$ROOT" || exit 0
+
+CONFIG="${HOOKS_CONFIG:-$ROOT/.claude/hooks.config}"
+if [ ! -f "$CONFIG" ]; then
+  warn "no hooks.config at $CONFIG — allowing push (fail-open)"
+  exit 0
+fi
+# shellcheck source=/dev/null
+. "$CONFIG" || { warn "failed to source $CONFIG — allowing push (fail-open)"; exit 0; }
+
+TEST_PATTERN="${TDD_TEST_PATTERN:-}"
+SOURCE_PATTERN="${TDD_SOURCE_PATTERN:-}"
+REQUIRE_TASK="${TDD_REQUIRE_TASK:-0}"
+if [ -z "$TEST_PATTERN" ] || [ -z "$SOURCE_PATTERN" ]; then
+  warn "TDD_TEST_PATTERN / TDD_SOURCE_PATTERN not configured — push gate disabled"
+  exit 0
+fi
+
+INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/pre-push.XXXXXX")"
+trap 'rm -f "$INPUT_FILE"' EXIT
+cat > "$INPUT_FILE"
+
+ZERO_SHA='0000000000000000000000000000000000000000'
+fails=0
+warns=0
+
+changed_files() { git diff-tree --no-commit-id --name-only -r "$1" 2>/dev/null || true; }
+
+# classify <newline-separated file list> -> both | test | source | none
+classify() {
+  local has_test=0 has_source=0 f
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    if printf '%s' "$f" | grep -qE "$TEST_PATTERN"; then
+      has_test=1
+    elif printf '%s' "$f" | grep -qE "$SOURCE_PATTERN"; then
+      has_source=1
+    fi
+  done <<EOF
+$1
+EOF
+  if [ "$has_test" -eq 1 ] && [ "$has_source" -eq 1 ]; then printf 'both'
+  elif [ "$has_test" -eq 1 ]; then printf 'test'
+  elif [ "$has_source" -eq 1 ]; then printf 'source'
+  else printf 'none'; fi
+}
+
+task_id() { # first "Task: <id>" trailer in a commit message, or empty
+  printf '%s\n' "$1" | sed -n 's/^Task:[[:space:]]*//p' | head -n1 | tr -d '\r' | sed 's/[[:space:]]*$//'
+}
+
+red_for_task() { # $1 task id, $2 source commit -> 0 if a test-only ancestor carries the trailer
+  local id="$1" sha="$2" esc c files kind
+  case "$id" in
+    "" | *[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+  esc="$(printf '%s' "$id" | sed 's/\./\\./g')"
+  # shellcheck disable=SC2044,SC2086  # shas never contain whitespace; word splitting is intended
+  for c in $(git log --no-merges --format='%H' --grep="^Task:[[:space:]]*${esc}[[:space:]]*$" "$sha" 2>/dev/null); do
+    [ "$c" = "$sha" ] && continue
+    files="$(changed_files "$c")"
+    [ -n "$files" ] || continue
+    kind="$(classify "$files")"
+    [ "$kind" = "test" ] && return 0
+  done
+  return 1
+}
+
+fail() { # $1 short sha, $2 subject, $3 reason
+  printf '[pre-push] FAIL %s %s\n  reason: %s\n' "$1" "$2" "$3" >&2
+  fails=$((fails+1))
+}
+
+check_commit() {
+  local sha="$1" short subject msg kind task
+  short="$(git rev-parse --short "$sha" 2>/dev/null)"
+  subject="$(git log -1 --format=%s "$sha" 2>/dev/null)"
+  msg="$(git log -1 --format=%B "$sha" 2>/dev/null)"
+  kind="$(classify "$(changed_files "$sha")")"
+
+  case "$kind" in
+    both)
+      # Bundled test+fix in one commit is allowed only with an explicit reason.
+      if printf '%s' "$msg" | grep -qE '\[no-tdd:[[:space:]]*[^]]'; then
+        return 0
+      fi
+      fail "$short" "$subject" "bundled test+source commit — nothing shows the test ever failed (escape hatch: [no-tdd: <reason>])"
+      ;;
+    source)
+      task="$(task_id "$msg")"
+      if [ -n "$task" ]; then
+        if ! red_for_task "$task" "$sha"; then
+          fail "$short" "$subject" "source commit with 'Task: $task' but no earlier test-only commit carrying the same trailer"
+        fi
+        return 0
+      fi
+      if [ "$REQUIRE_TASK" = "1" ]; then
+        fail "$short" "$subject" "source commit without a 'Task: <id>' trailer (TDD_REQUIRE_TASK=1)"
+      else
+        warn "commit $short ($subject) touches source with no 'Task:' trailer — TDD pairing not checkable (warning only)"
+        warns=$((warns+1))
+      fi
+      ;;
+    *)
+      # test-only, or files neither pattern claims: nothing to gate here.
+      ;;
+  esac
+}
+
+how_to_fix() {
+  cat >&2 <<'EOF'
+
+[pre-push] how to fix:
+  bundled commit  — split it into a RED commit (test only, with the failing
+                    output pasted in the body) and a GREEN commit
+                    (implementation only). If the pairing genuinely does not
+                    apply, add "[no-tdd: <reason>]" to the commit message.
+  missing red     — commit the failing test first, with the same "Task: <id>"
+                    trailer, then push again.
+  rewriting       — rebase only commits that are not yet shared. Once the
+                    history is on the remote, fix forward.
+EOF
+}
+
+# git feeds one line per ref: <local ref> <local sha> <remote ref> <remote sha>
+# shellcheck disable=SC2034  # ref names are part of git's contract; unused here
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${local_sha:-}" ] || continue
+  if [ "$local_sha" = "$ZERO_SHA" ]; then
+    continue   # branch delete — nothing to check
+  fi
+  if [ -z "${remote_sha:-}" ] || [ "$remote_sha" = "$ZERO_SHA" ]; then
+    commits="$(git rev-list --no-merges "$local_sha" --not --remotes 2>/dev/null || true)"
+  else
+    commits="$(git rev-list --no-merges "$remote_sha..$local_sha" 2>/dev/null || true)"
+  fi
+  # shellcheck disable=SC2086  # shas never contain whitespace; word splitting is intended
+  for sha in $commits; do
+    check_commit "$sha"
+  done
+done < "$INPUT_FILE"
+
+if [ "$fails" -gt 0 ]; then
+  printf '\n[pre-push] push REJECTED: %d commit(s) violate the TDD commit-order gate.\n' "$fails" >&2
+  how_to_fix
+  exit 1
+fi
+if [ "$warns" -gt 0 ]; then
+  printf '[pre-push] %d warning(s); push allowed (fix before closeout).\n' "$warns" >&2
+fi
+exit 0

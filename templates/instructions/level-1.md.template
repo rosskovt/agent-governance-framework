@@ -1,0 +1,29 @@
+<!-- agf:level-1 -->
+## Workflow rules (Intermediate, level 1)
+
+<!-- These rules exist because each was violated once at real cost. Do not soften them. -->
+
+- **Quality gates:** the gate taxonomy and the gate-to-incident map are in `docs/process/QUALITY_GATES.md`.
+- **Plans and sprint docs:** write them in `docs/sprints/`, named `YYYY-MM-DD-<slug>.md`; the plan, dispatch, and closeout skeletons are in `docs/sprints/templates/`.
+- **Durable docs go only in canonical locations:** decisions in `docs/adr/`, reviews, closeouts and audits in `docs/reports/`, plans and dispatches in `docs/sprints/`. Raw mutation backups go to protected private storage outside the worktree. Only a sanitized receipt goes in `docs/reports/`.
+- **Operational how-tos:** keep them in a runbooks folder under `docs`, created with the first runbook.
+- **Never store project plans outside the repo** — external plan folders are invisible to other agents and future sessions. Plan artifacts created elsewhere must be moved into `docs/sprints/` immediately.
+- **Backlog IDs:** mint a new ID only with `scripts/next-backlog-id.sh`; close a row only with `scripts/close-backlog-task.sh`.
+
+### Review-first dispatch
+
+Every plan that touches data, schema, env, or deployment config goes to the executor
+in **REVIEW-ONLY mode first**. The executor returns a concerns report at
+`docs/reports/<date>-sprint-<id>-<agent>-review.md`. Only after amendment or explicit stakeholder override does an
+**EXECUTE** dispatch happen. Executors must refuse EXECUTE on destructive plans
+without a prior REVIEW-ONLY trail unless the stakeholder explicitly waives.
+
+### State simulation (mandatory section in plans)
+
+Any plan touching user-facing data, schema, env, or deploy config MUST include a
+"State simulation" section (5 lines max): what the primary user-facing surface shows
+AFTER vs BEFORE; count delta on the primary affected table/resource; which entity
+GETS WORSE (naming "none" must be justified); recovery path citing the backup.
+Reviewer rejects the plan if this section is missing or vague.
+
+<!-- /agf:level-1 -->

@@ -1,0 +1,46 @@
+# UI mocks before build
+
+A UI change that visibly changes the current design needs 2–3 mocks and the
+stakeholder's pick before any code is written. Mocks are cheap; a wrong UI
+change costs a review round, a visual-gate run, and golden-file updates.
+
+## Needs mocks
+
+- A new section or page.
+- A layout change.
+- A new interaction: hover, click, animation.
+- A new component.
+- A visible change to cards or navigation.
+
+## Skips mocks
+
+- A copy or typo fix.
+- A bug fix that restores the intended look.
+- A spacing or design-token tweak.
+- An accessibility fix with no visual change.
+
+When unsure: make mocks. The skip list is narrow on purpose.
+
+## Format
+
+- **2–3 versions, no more.** More choices stall the pick.
+- **Mark the agent's pick** and say why in one line.
+- **One-line main risk per version** — name the trade-off that version takes.
+- **Real content**, not placeholder: the actual labels, data, and names.
+- **Shown where the stakeholder can see it on a phone** — {{MOCK_DELIVERY}}, not
+  a file path on the agent's machine.
+
+## Timing
+
+This is the only added human pause in the workflow. In a sprint plan the mocks
+are reviewed and picked during plan review, before dispatch. The agent works on
+other tasks while it waits and does not start the UI task in anticipation.
+Record the chosen version in the PR body (`UI mock: {{CHOSEN_VERSION}}`) so a
+reviewer can tell a deliberate choice from drift.
+
+## Evidence
+
+- A card-link change almost went straight to code; three mocks took two
+  minutes, and the stakeholder picked at once.
+- A wrong UI change costs a review round, a visual-gate run, and golden-file
+  updates — more than the mocks.

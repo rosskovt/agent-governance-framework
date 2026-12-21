@@ -1,0 +1,32 @@
+<!-- SINGLE-SOURCE RULE: learnings live ONLY in memory files like this one.
+     The agent instruction file (CLAUDE.md / AGENTS.md) carries a pointer to
+     MEMORY.md, never copies — copies drift. -->
+---
+name: {{KEBAB_SLUG}}
+description: {{ONE_LINE_USED_FOR_RECALL_RELEVANCE}}
+metadata:
+  type: user
+---
+
+# {{TITLE}}
+
+<!-- Who the stakeholder is. This file calibrates every other interaction:
+     what to explain, what to skip, what to ask, what to decide alone. -->
+
+**Role:** {{TITLE_AND_RELATIONSHIP_TO_THE_PROJECT}}
+
+**Expertise:** {{WHAT_THEY_KNOW_DEEPLY_VS_WHERE_THEY_WANT_DETAIL_HIDDEN}}
+
+**Communication preferences:**
+
+- {{TONE_LENGTH_FORMAT_E_G_CONCISE_TRADEOFFS_FIRST_NO_FLUFF}}
+- {{WHAT_ANNOYS_THEM_E_G_RE_EXPLAINING_BASICS_OR_HEDGING}}
+
+**Decision boundaries:**
+
+- Stakeholder decides: {{E_G_SPEND_IRREVERSIBLE_ACTIONS_SCOPE_CHANGES}}
+- Agents decide autonomously: {{E_G_IMPLEMENTATION_DETAILS_TEST_STRATEGY}}
+
+<!-- Link related memories with [[name]] wiki-links, e.g. [[{{RELATED_SLUG}}]]. -->
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

@@ -1,0 +1,133 @@
+# hooks.config — per-project configuration for the governance hooks.
+# Copy to your project as .claude/hooks.config (or the path your hooks source).
+# Plain KEY=VALUE bash-sourceable format. No spaces around '='.
+# All hooks MUST fail open on missing/unreadable config (warn, don't block work).
+
+# ---------------------------------------------------------------------------
+# pre-write-destructive-scan.sh
+# ---------------------------------------------------------------------------
+# Extended-regex patterns (grep -E), pipe-separated, matched against Write tool
+# payloads. Start with the generic set; append project-specific patterns
+# (e.g. your critical tables/columns) after your first data incident.
+DESTRUCTIVE_PATTERNS='rm -rf|git push --force|git reset --hard|DELETE FROM|TRUNCATE|DROP TABLE|UPDATE .* SET .* = NULL|--apply\b'
+
+# Bypass token: including the literal phrase
+# "destructive-justified(<BYPASS_SALT>): <reason>" in the Write payload skips
+# the block when the reason is on the same line. BYPASS_SALT makes the
+# required phrase per-project so it can't be pattern-matched from public hook
+# source.
+# install.sh generates this; regenerate any time with: openssl rand -hex 8
+BYPASS_SALT='{{GENERATED_AT_INSTALL}}'
+
+# Paths exempt from scanning (regex on file_path): docs, reports, memory notes
+# legitimately QUOTE destructive commands.
+SCAN_EXEMPT_PATHS='docs/|memory/|\.md$'
+
+# Use AGF_PRIVATE_BACKUP_DIR or a per-project folder in $HOME/private-backups
+# outside all worktrees. The hook never echoes storage paths. Do not set a
+# legacy BACKUP_DIR pointing at docs/reports. Only sanitized receipts go there.
+
+# ---------------------------------------------------------------------------
+# session-start-inject-memory.sh
+# ---------------------------------------------------------------------------
+# Directory of typed memory files; MEMORY.md index lives here too.
+MEMORY_DIR='memory'
+
+# Space-separated filenames injected IN FULL at session start, most-violated
+# rule first. Keep to <=5 files / ~8KB total — this is active discipline, not
+# an archive. Everything else stays index-only.
+INJECT_FILES=''
+
+# ---------------------------------------------------------------------------
+# pre-read-env-rewrite.sh
+# ---------------------------------------------------------------------------
+# The deny says the secrets exist and must never be read or printed; it names
+# ENV_SAFE_USE_HINT and never where the secret files are. Put your own
+# commands there: a wrapper that runs a command with the env loaded, a query
+# helper that reads the password itself, a key check that prints names only.
+ENV_BLOCK_PATTERN='\.env\.local$|\.env$'
+ENV_SAFE_USE_HINT='the safe-use commands in the Security section of CLAUDE.md or AGENTS.md'
+# The guard also checks Grep and Bash calls (cat .env, a recursive grep over a
+# folder that holds one). The Bash check is text matching; set off to disable it.
+ENV_BASH_GUARD='on'
+
+# ---------------------------------------------------------------------------
+# pre-commit (git hook)
+# ---------------------------------------------------------------------------
+# Secret scan: every commit's staged changes go through gitleaks first (also
+# docs-only commits). No gitleaks installed: one warning, the commit goes on.
+# 'off' disables the scan. Fake test keys: allowlist them in .gitleaks.toml at
+# the repo root (it is passed as --config); see hooks/README.md.
+PRECOMMIT_SECRET_SCAN='on'
+# PRECOMMIT_SECRET_SCAN_BIN='/opt/homebrew/bin/gitleaks'   # only this binary is used
+# Commands run against staged source files; empty string disables a check.
+# Scope to SOURCE only — test files get typechecked in CI, keeping commits fast.
+PRECOMMIT_TYPECHECK_CMD='npm run typecheck'
+PRECOMMIT_LINT_CMD='npm run lint'
+# Regex for files that trigger the checks.
+PRECOMMIT_SOURCE_PATTERN='\.(ts|tsx)$'
+# Memory/instruction check: when staged paths touch the instruction files or
+# MEMORY_DIR, run scripts/check-memory-index.sh --staged. 'off' disables it.
+PRECOMMIT_MEMORY_CHECK='on'
+
+# ---------------------------------------------------------------------------
+# pre-push (git hook) — TDD commit-order gate
+# ---------------------------------------------------------------------------
+# Path patterns matched with grep -E against the files each pushed commit
+# changed. A path matching TDD_TEST_PATTERN is a test file (the test pattern
+# wins when both match, so "\.js$" as source cannot swallow "*.test.js");
+# a path matching only TDD_SOURCE_PATTERN is source. Files matching neither
+# (docs, configs, images) are ignored by the gate.
+TDD_TEST_PATTERN='(^|/)(tests?|specs?|__tests__)(/|$)|[._-](test|spec)s?\.[A-Za-z0-9]+$'
+TDD_SOURCE_PATTERN='\.(ts|tsx|js|jsx|mjs|cjs|py|rb|go|rs|java|kt|cs|php|sh)$'
+# 1 = a source commit with no "Task: <id>" trailer fails the push;
+# 0 = warn only (default: adopters turn this on once trailers are habitual).
+TDD_REQUIRE_TASK=0
+
+# ---------------------------------------------------------------------------
+# worktree-preflight.sh
+# ---------------------------------------------------------------------------
+# Agent guardrails live in gitignored paths, so a fresh `git worktree` has
+# none of them and the guards silently do not run there. Space-separated paths
+# (relative to the main checkout) that install/check copy into a worktree.
+# Environment and other secret files are deliberately NOT listed — add them
+# only if the project wants secrets in every agent worktree, and know that
+# anything listed here is copied to each worktree.
+WORKTREE_COPY_PATHS='.claude/hooks .claude/hooks.config .claude/settings.json'
+
+# ---------------------------------------------------------------------------
+# shared backlog — next-backlog-id.sh / close-backlog-task.sh
+# ---------------------------------------------------------------------------
+# The one backlog file every agent reads and updates. next-backlog-id.sh scans
+# the remote default branch copy of it, the working copy, and every local
+# branch tip before printing max+1, so two agents cannot mint the same ID.
+BACKLOG_FILE='BACKLOG.md'
+BACKLOG_ID_PREFIX='B-'
+
+# ---------------------------------------------------------------------------
+# session-handoff-nudge.sh — context-pressure handoff reminder (off by default)
+# ---------------------------------------------------------------------------
+# Off by default: unset, empty, 0 or a non-number means the hook prints nothing
+# and writes no marker. To turn it on, set a positive token count below the
+# size at which Claude Code compacts on its own (about 367k on most 1M-context
+# models): 300000 there, about 120000 on a 200k-context model. Keep it below
+# that compaction point so the reminder comes first and leaves room to finish.
+HANDOFF_TOKEN_THRESHOLD=0
+# Where handoffs are written, relative to the project root. The script's own
+# fallback (no config at all) is 'handoffs'; this example keeps them with the
+# other durable docs. pre-compact-snapshot.sh and post-compact-resume.sh read
+# the same key (with no key at all they use the first existing of handoffs/
+# and docs/handoffs/).
+HANDOFF_DIR='docs/handoffs'
+
+# ---------------------------------------------------------------------------
+# pre-compact-snapshot.sh + post-compact-resume.sh — compaction handoff reload
+# ---------------------------------------------------------------------------
+# The ceiling itself is NOT set here: it is "autoCompactWindow" in
+# .claude/settings.json, read once at session start. Compaction fires at the
+# window minus a harness reserve (see hooks/README.md, Calibration).
+# A handoff older than this many minutes is flagged as "may be from an earlier
+# session" in the snapshot and in the resume text.
+HANDOFF_STALE_MINUTES=60
+# The snapshot is written to $HANDOFF_DIR/.compact-snapshot-<session_id>.md.
+# If HANDOFF_DIR is tracked by git, add ".compact-snapshot-*.md" to .gitignore.

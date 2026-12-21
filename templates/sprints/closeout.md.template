@@ -1,0 +1,78 @@
+# Sprint {{SPRINT_ID}} Closeout — {{TITLE}}
+
+> Plan: `docs/sprints/{{YYYY-MM-DD}}-{{PLAN_SLUG}}.md`
+> Branch: `{{BRANCH}}` · Executor: {{EXECUTOR}} · Date: {{YYYY-MM-DD}}
+
+## Summary
+
+<!-- 2-4 sentences: what shipped, what didn't, the one-line verdict. -->
+
+{{WHAT_SHIPPED_AND_VERDICT}}
+
+## TDD Evidence
+
+<!-- One row per planned task — a missing row rejects the sprint.
+     "First failing output" is the pasted assertion failure from the RED run,
+     not a description of it. -->
+
+| Task | Red commit | Fix commit | Delta | First failing output |
+|---|---|---|---|---|
+| {{T1}} | `{{RED_SHA}}` | `{{GREEN_SHA}}` | {{FILES_CHANGED_SUMMARY}} | `{{PASTED_FAILING_ASSERTION}}` |
+| {{T2}} | `{{RED_SHA}}` | `{{GREEN_SHA}}` | {{FILES_CHANGED_SUMMARY}} | `{{PASTED_FAILING_ASSERTION}}` |
+
+> **Rebase warning:** after ANY rebase, every SHA above is dead (the objects may
+> still exist, but they are no longer reachable from the branch). Update this table
+> with the rewritten SHAs and check each one: `git merge-base --is-ancestor <sha> HEAD`
+> must exit 0. From Level 2, re-run `scripts/verify-closeout.sh` instead.
+> Format-passing is not enough — reachability from the pushed branch is what's checked.
+
+## Verification (Definition of Done gate outputs)
+
+<!-- Paste the TAIL of each command's real output — not "passed". -->
+
+- `{{TEST_COMMAND}}`: {{TAIL_OUTPUT}}
+- `{{TYPECHECK_COMMAND}}`: {{TAIL_OUTPUT}}
+- `{{LINT_COMMAND}}`: {{TAIL_OUTPUT}}
+- `{{BUILD_COMMAND}}`: {{TAIL_OUTPUT}}
+- {{PROJECT_SPECIFIC_GATE}}: {{TAIL_OUTPUT}}
+
+## Deployment / target verification
+
+<!-- Verify on the deployment target itself, not from this repo's state files. -->
+
+- Deployed SHA (read from the target, e.g. `readlink {{DEPLOY_PATH}}/current`): `{{SHA}}`
+- Primary user-facing surface BEFORE: {{OBSERVED_STATE}}
+- Primary user-facing surface AFTER: {{OBSERVED_STATE}}
+- Count delta on primary affected table/resource: {{BEFORE_N}} → {{AFTER_N}} (expected: {{EXPECTED_DELTA}})
+
+## Review
+
+Author: {{EXECUTOR}}
+Reviewers: {{N}} — {{NAMES_OR_REASON}}
+
+<!-- One of:
+     Reviewers: 0 — <reason>
+     Reviewers: 1 — <reviewer>
+     Reviewers: 2 — <reviewer-a> + <reviewer-b>
+     One line for the whole closeout: the highest count that any of its tasks needs.
+     A reviewer is never the author. The count must match the names.
+     verify-closeout.sh rejects a missing line, a placeholder, a count outside 0-2,
+     a 0 without a reason, repeated names, and a reviewer who is the author. -->
+
+## Deviations from plan
+
+<!-- Every difference between plan and shipped reality, one bullet each: "- <what changed> — <why>".
+     If nothing changed, replace the bullet with the single word: none
+     verify-closeout.sh fails on a missing section, an empty one, or an unfilled placeholder.
+     Do not edit the plan to match reality — the plan is the record of what was agreed. -->
+
+- {{DEVIATION_1}} — {{RATIONALE}}
+
+## Open follow-ups
+
+<!-- Each follow-up must ALSO be added to SPRINT_STATE.md "Next up" — this list alone is not tracking. -->
+
+1. {{FOLLOW_UP_1}}
+2. {{FOLLOW_UP_2}}
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

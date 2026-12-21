@@ -1,0 +1,30 @@
+# BACKLOG — shared cross-agent backlog
+
+<!--
+Rules. Read them before touching this file; they exist because two agents once
+minted the same row ID on the same day from two stale checkouts.
+
+- ONE backlog file per repository. Read it from the REMOTE default branch
+  ("git fetch" first) — never from a stale local checkout.
+- Assign a new ID: take the highest ID found on the remote default branch
+  ("git fetch" first) and in this working copy, + 1. No remote: use this copy. Once the Intermediate level is installed, use its ID
+  script instead. Never invent, reuse, or renumber an ID.
+- Close a row ONLY with evidence that the work is merged or deployed: a commit
+  SHA, a merge/PR link, or a release reference. "It works on my machine" is not
+  evidence.
+- Groom on every merge and deploy — it is part of the merge, like the live
+  state file: close finished rows, fix Status drift, delete duplicates.
+- Keep the section tables the only machine-readable part:
+  | ID | Title | Pri | Status | Owner | Evidence |
+-->
+
+## Open
+
+| ID | Title | Pri | Status | Owner | Evidence |
+|---|---|---|---|---|---|
+| {{NEXT_ID}} | {{TASK_TITLE}} | P2 | open | {{OWNER}} | — |
+
+## Done
+
+| ID | Title | Pri | Status | Owner | Evidence |
+|---|---|---|---|---|---|

@@ -1,0 +1,57 @@
+<!-- agf:level-2 -->
+## Evidence rules (Intermediate, level 2)
+
+### Per-task commit discipline
+
+Each dev task = one RED commit (test only; failing output pasted in the commit body)
++ one GREEN commit (impl only). Bundled test+fix commits are flagged at closeout and
+reject the sprint. Docs/ops tasks = single commit.
+
+### Closeouts
+
+A closeout carries one TDD evidence row per planned task and is checked by
+`scripts/verify-closeout.sh` before the work is called done.
+
+### Session intake card
+
+**Stop before the first edit of non-trivial work.** Non-trivial: more than one
+file, data or schema (even one file), a deploy, or anything that needs review. A
+question, any other one-file edit and a short investigation skip the card.
+
+1. Who leads: this agent alone, or this agent leads and delegates?
+2. Who executes?
+3. Reviewers: 0, 1 or 2, and who? See the reviewer count rule below.
+4. How is the result proved: which command or check, and what access is needed?
+
+- **Somebody can answer:** send one message with the questions the request leaves
+  open, a recommended answer first for each. Then end the turn and wait. Until the
+  answer: reads only, no edits, no scripts that change something, no paid calls.
+  A person who sent the request can answer. The line below never replaces asking.
+- **The request answers all four:** do not ask.
+- **Nobody can answer (a headless run):** take the recommended answers and go on.
+  Risky work (data, schema, security, production, spend) stops instead.
+
+Every plan and every final report of non-trivial work, asked or not, opens with
+this line, filled in:
+
+`Intake: lead <who> · executor <who> · reviewers <0|1|2, who> · proof <command or check>`
+
+### Reviewer count
+
+Every plan and closeout states `Reviewers: 0|1|2`. Default 1; with several
+tasks, use the highest count that one of them needs. Use 2 for data,
+schema, security, production or spend. Use 0 only for docs or trivial work, and
+write the reason in the line. A reviewer is never the author; the executor's own
+check is not a review. `scripts/verify-closeout.sh` checks the closeout line.
+
+### Skills routing table
+
+<!-- Map trigger phrases to the skill file the agent must read BEFORE acting. -->
+
+| Trigger | Skill path |
+|---|---|
+| A sprint or task is claimed "done" and a closeout is written or reviewed | `.claude/skills/closeout-evidence-auditor/SKILL.md` |
+| Why something happened, or "broken", "didn't work", "stuck", "failing", "is it deployed" | `.claude/skills/investigation-discipline/SKILL.md` |
+| Restore, recover, rebuild, mass-fix, rerun, backfill, or roll back data or infrastructure | `.claude/skills/inventory-first/SKILL.md` |
+
+<!-- /agf:level-2 -->

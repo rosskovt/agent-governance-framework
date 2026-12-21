@@ -1,0 +1,29 @@
+name: Governance Checks
+
+# Optional. Runs the in-repo memory and instruction check on every PR and on
+# pushes to main. Copy this file to .github/workflows/governance-checks.yml;
+# it expects scripts/check-memory-index.sh from Level 3. No install level
+# copies it. --ci skips the machine-local private-symlink check, which a
+# runner does not share.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  governance-checks:
+    runs-on: ubuntu-latest # a self-hosted label works too: no sparse-checkout
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check the memory hub and instruction file sync
+        run: |
+          if [ -x scripts/check-memory-index.sh ]; then
+            bash scripts/check-memory-index.sh --ci --instruction-sync
+          else
+            echo "scripts/check-memory-index.sh not installed; skipping"
+          fi

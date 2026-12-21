@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# pre-commit — git commit-time gate (agent-agnostic; works for humans too).
+#
+# Install  : copy to <repo>/.githooks/pre-commit, chmod +x, then run
+#            `git config core.hooksPath .githooks`.
+# Purpose  : Scan the staged changes of every commit for secrets with
+#            gitleaks first; then, if any staged file matches
+#            PRECOMMIT_SOURCE_PATTERN, run the configured typecheck and lint
+#            commands. When a staged path touches CLAUDE.md, AGENTS.md,
+#            GEMINI.md, or the memory hub, validate the staged memory and
+#            instruction state with scripts/check-memory-index.sh --staged.
+#            A nonzero exit from the scanner or a check blocks the commit
+#            with its output. Scoping the source gate to source files keeps
+#            test-only RED commits (TDD) unblocked. Deletions and both
+#            sides of a rename count: removing or renaming away a source file
+#            runs the gates too.
+# Config   : PRECOMMIT_SECRET_SCAN (on/off), PRECOMMIT_SECRET_SCAN_BIN,
+#            PRECOMMIT_SOURCE_PATTERN, PRECOMMIT_TYPECHECK_CMD,
+#            PRECOMMIT_LINT_CMD, PRECOMMIT_MEMORY_CHECK (on/off, default on)
+#            sourced from <repo-root>/.claude/hooks.config
+#            (see hooks.config.example). An empty/unset command disables that
+#            check; an empty/unset pattern disables the source gate.
+#            PRECOMMIT_SECRET_SCAN_BIN overrides the gitleaks binary. When
+#            <repo-root>/.gitleaks.toml exists it is passed to the scanner.
+# Fail-open: missing config, missing scanner, or a scanner that is not
+#            executable => warn on stderr and allow the commit. Governance
+#            must never brick a checkout.
+set -u
+
+warn() { printf '[pre-commit] %s\n' "$1" >&2; }
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { warn "not a git repo — skipping"; exit 0; }
+CONFIG="${HOOKS_CONFIG:-$ROOT/.claude/hooks.config}"
+HAVE_CONFIG=0
+if [ ! -f "$CONFIG" ]; then
+  warn "no hooks.config at $CONFIG — skipping commit gate (fail-open)"
+else
+  # shellcheck source=/dev/null
+  if . "$CONFIG"; then
+    HAVE_CONFIG=1
+  else
+    warn "failed to source $CONFIG — skipping (fail-open)"
+  fi
+fi
+
+cd "$ROOT" || { warn "cannot cd to $ROOT — skipping"; exit 0; }
+
+run_secret_scan() {
+  local mode bin scan_status
+  mode="${PRECOMMIT_SECRET_SCAN-on}"
+  case "$mode" in
+    off) return 0 ;;
+    on) ;;
+    *) warn "unknown PRECOMMIT_SECRET_SCAN value '$mode' — treating it as on" ;;
+  esac
+
+  if [ -n "${PRECOMMIT_SECRET_SCAN_BIN:-}" ]; then
+    bin="$PRECOMMIT_SECRET_SCAN_BIN"
+    if [ ! -x "$bin" ]; then
+      warn "PRECOMMIT_SECRET_SCAN_BIN is not executable: $bin — secret scan skipped"
+      return 0
+    fi
+  else
+    bin="$(command -v gitleaks 2>/dev/null)" || bin=""
+    if [ -z "$bin" ]; then
+      warn "secret scan skipped: gitleaks not found (install it, or set PRECOMMIT_SECRET_SCAN=off)"
+      return 0
+    fi
+  fi
+
+  if [ -f "$ROOT/.gitleaks.toml" ]; then
+    "$bin" git --staged --redact --no-banner --log-level warn --config "$ROOT/.gitleaks.toml" "$ROOT"
+  else
+    "$bin" git --staged --redact --no-banner --log-level warn "$ROOT"
+  fi
+  scan_status=$?
+  if [ "$scan_status" -ne 0 ]; then
+    warn "secret scan found a possible secret — commit blocked. If it is a fake test value, allowlist it in .gitleaks.toml (see hooks/README.md). Do not bypass with --no-verify."
+    exit 1
+  fi
+}
+
+run_secret_scan
+
+run_memory_check() {
+  local mode hub list match out status p
+  mode="${PRECOMMIT_MEMORY_CHECK-on}"
+  case "$mode" in
+    off) return 0 ;;
+    on) ;;
+    *) warn "unknown PRECOMMIT_MEMORY_CHECK value '$mode' — treating it as on" ;;
+  esac
+  [ -x "$ROOT/scripts/check-memory-index.sh" ] || return 0
+  if [ "$HAVE_CONFIG" -eq 1 ]; then
+    hub="${MEMORY_DIR:-memory}"
+  else
+    hub="memory"
+  fi
+  case "$hub" in ./*) hub="${hub#./}" ;; esac
+  case "$hub" in
+    /*) case "$hub" in "$ROOT"/*) hub="${hub#"$ROOT"/}" ;; esac ;;
+  esac
+  hub="${hub%/}"
+  list="$(git diff --cached --name-only --no-renames --diff-filter=ACDMT)" || return 0
+  match=0
+  while IFS= read -r p; do
+    case "$p" in
+      CLAUDE.md|AGENTS.md|GEMINI.md) match=1 ;;
+    esac
+    if [ "$match" -eq 0 ]; then
+      case "$p" in "$hub"/*) match=1 ;; esac
+    fi
+    [ "$match" -eq 1 ] && break
+  done <<EOF
+$list
+EOF
+  [ "$match" -eq 1 ] || return 0
+  out="$("$ROOT/scripts/check-memory-index.sh" --staged --instruction-sync 2>&1)"
+  status=$?
+  case "$status" in
+    0) return 0 ;;
+    1)
+      printf '%s\n' "$out" >&2
+      warn "memory/instruction check failed — commit blocked. Fix the files above (do not bypass with --no-verify)."
+      exit 1 ;;
+    *)
+      warn "memory/instruction check did not run (exit $status: no hub or usage) — failing open"
+      return 0 ;;
+  esac
+}
+
+run_memory_check
+
+[ "$HAVE_CONFIG" -eq 1 ] || exit 0
+
+PATTERN="${PRECOMMIT_SOURCE_PATTERN:-}"
+if [ -z "$PATTERN" ]; then
+  warn "PRECOMMIT_SOURCE_PATTERN unset — commit gate disabled"
+  exit 0
+fi
+
+STAGED="$(git diff --cached --name-only --no-renames --diff-filter=ACDMT | grep -E "$PATTERN" || true)"
+if [ -z "$STAGED" ]; then
+  exit 0  # no matching source files staged — nothing to gate
+fi
+
+cd "$ROOT" || exit 0
+
+run_check() { # $1: label, $2: command string (empty disables)
+  local label="$1" cmd="$2"
+  [ -n "$cmd" ] || return 0
+  printf '[pre-commit] %s: %s\n' "$label" "$cmd"
+  if ! bash -c "$cmd"; then
+    warn "$label failed — commit blocked. Fix the errors above (do not bypass with --no-verify)."
+    exit 1
+  fi
+}
+
+run_check "typecheck" "${PRECOMMIT_TYPECHECK_CMD:-}"
+run_check "lint" "${PRECOMMIT_LINT_CMD:-}"
+
+printf '[pre-commit] OK\n'
+exit 0

@@ -1,0 +1,31 @@
+<!-- SINGLE-SOURCE RULE: learnings live ONLY in memory files like this one.
+     The agent instruction file (CLAUDE.md / AGENTS.md) carries a pointer to
+     MEMORY.md, never copies — copies drift. -->
+---
+name: {{KEBAB_SLUG}}
+description: {{ONE_LINE_USED_FOR_RECALL_RELEVANCE}}
+metadata:
+  type: reference
+---
+
+# {{TITLE}}
+
+<!-- Pointer to an external resource the agent will need again: a URL,
+     dashboard, ticket, notebook, database, or stable identifier. Record the
+     pointer itself, why it matters, and how to get in — never the secret. -->
+
+**Resource:** {{URL_OR_DASHBOARD_OR_TICKET_OR_ID}}
+
+**Why it matters:** {{WHAT_TASKS_NEED_THIS_AND_WHAT_IT_ANSWERS}}
+
+**Access notes:**
+
+- {{HOW_TO_AUTHENTICATE_OR_WHERE_CREDENTIALS_LIVE_NEVER_THE_SECRET_ITSELF}}
+- {{QUIRKS_ENDPOINTS_PROJECT_IDS_OR_QUERY_SYNTAX}}
+
+**Verified working:** {{YYYY-MM-DD}}
+<!-- Absolute date. External resources rot — restate the date when re-verified. -->
+
+<!-- Link related memories with [[name]] wiki-links, e.g. [[{{RELATED_SLUG}}]]. -->
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

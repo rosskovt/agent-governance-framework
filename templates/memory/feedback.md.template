@@ -1,0 +1,30 @@
+<!-- SINGLE-SOURCE RULE: learnings live ONLY in memory files like this one.
+     The agent instruction file (CLAUDE.md / AGENTS.md) carries a pointer to
+     MEMORY.md, never copies — copies drift. -->
+---
+name: {{KEBAB_SLUG}}
+description: {{ONE_LINE_USED_FOR_RECALL_RELEVANCE}}
+metadata:
+  type: feedback
+---
+
+# {{TITLE}}
+
+<!-- The rule first, stated as an imperative the agent can obey without
+     reading further. One or two sentences. -->
+
+{{THE_RULE}}
+
+**Why:** {{THE_INCIDENT_OR_CORRECTION_THAT_PRODUCED_THIS_RULE}} ({{YYYY-MM-DD}})
+<!-- Absolute date mandatory — "last week" is meaningless in three months.
+     Name the concrete failure: what the agent did, what the stakeholder corrected. -->
+
+**How to apply:**
+
+1. {{TRIGGER_CONDITION_WHEN_THIS_RULE_FIRES}}
+2. {{CONCRETE_STEP}}
+3. {{CONCRETE_STEP}}
+
+<!-- Link related memories with [[name]] wiki-links, e.g. [[{{RELATED_SLUG}}]]. -->
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->

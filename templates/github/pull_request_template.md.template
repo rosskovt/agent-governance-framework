@@ -1,0 +1,11 @@
+## Review
+<!-- Optional section: paste it into your .github/pull_request_template.md.
+Required before merge. Keep ONE line outside this comment; the last line wins.
+Reviewed-by: <reviewer> — APPROVE
+Reviewed-by: <reviewer-a> + <reviewer-b> — APPROVE   (parallel reviewers; name only the one that ran if the other was down)
+Reviewed-by: <reviewer> — NON-BLOCKING — <reason>   (reviewer ran; the lead judged every open finding non-blocking)
+Review-override: skipped — <reason>   (lead or stakeholder skips a trivial PR; the lead owns it)
+Review-override: self — <reason>      (lead reviewed alone, no other reviewer ran; the lead owns it)
+<reviewer> names who reviewed: the resolved reviewer model and its effort, or a person.
+Rules for rounds and for what blocks: the review-triage-validation skill, "Review rounds".
+-->

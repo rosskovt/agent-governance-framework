@@ -1,0 +1,35 @@
+# Memory Index
+
+<!-- RULES:
+     1. This file is an INDEX ONLY — one line per memory, never the content itself.
+        Content lives in the typed memory files (feedback_*.md, project_*.md,
+        reference_*.md, user_*.md) next to this index.
+     2. Line format: `- [Title](file.md) — hook` where "hook" is the one phrase that
+        tells a future session whether to open the file. Keep it under ~15 words.
+     3. Group lines under theme headers (## sections). Reorder freely; themes are
+        navigation, not taxonomy.
+     4. Validate periodically: every line must point at an existing file whose
+        frontmatter `description` matches the hook; every memory file must have a line.
+     5. Single-source rule: learnings live ONLY in these memory files. Agent
+        instruction files (CLAUDE.md / AGENTS.md) carry a pointer to this index,
+        never copies of its content. -->
+
+## Working style + collaboration
+
+- [{{TITLE}}](feedback_{{SLUG}}.md) — {{ONE_PHRASE_HOOK}}
+- [{{TITLE}}](user_{{SLUG}}.md) — {{ONE_PHRASE_HOOK}}
+
+## Process gates + discipline
+
+- [{{TITLE}}](feedback_{{SLUG}}.md) — {{ONE_PHRASE_HOOK}}
+
+## Project state + investigations
+
+- [{{TITLE}}](project_{{SLUG}}.md) — {{ONE_PHRASE_HOOK}}
+
+## Tooling + external references
+
+- [{{TITLE}}](reference_{{SLUG}}.md) — {{ONE_PHRASE_HOOK}}
+
+<!-- Adapting to other agents: see ADAPTING.md in the framework repo -->
+<!-- Auto-memory location differs per agent (Claude Code writes to its project memory dir; other agents may need this checked into the repo) — the index format is agent-agnostic. -->

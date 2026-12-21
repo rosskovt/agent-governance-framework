@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# check-pr-review-line.sh — fail a pull request whose body has no review line.
+#
+# Accepted lines (the last one in the body wins):
+#   Reviewed-by: <reviewer> — APPROVE
+#   Reviewed-by: <reviewer> — NON-BLOCKING — <reason>
+#   Review-override: skipped — <reason>
+#   Review-override: self — <reason>
+# "—", "–" or " - " separate the parts. Lines inside HTML comments or fenced
+# code, or indented 4 or more spaces, never count, so template examples do
+# not pass. Drafts and bot-authored PRs are exempt.
+#
+# This is an anti-forgetting check for good-faith authors, not an anti-fraud
+# control. Needs bash, jq and perl (all on GitHub-hosted runners).
+set -euo pipefail
+
+event="${GITHUB_EVENT_PATH:?GITHUB_EVENT_PATH is not set}"
+help='Add one line to the PR body, outside comments and code blocks:
+  Reviewed-by: <reviewer> — APPROVE
+  Reviewed-by: <reviewer> — NON-BLOCKING — <reason>
+  Review-override: skipped — <reason>
+  Review-override: self — <reason>
+Open findings? Fix only the blocking ones, then run one blockers-only
+re-review, or record NON-BLOCKING (review-triage-validation, "Review rounds").'
+
+fail() { echo "::error::$1"; printf '%s\n' "$help"; exit 1; }
+placeholder() { [[ -z "$1" || "$1" == *"<reason>"* || "$1" == *"<reviewer>"* ]]; }
+
+if [[ "$(jq -r '.pull_request.draft // false' "$event")" == "true" ]]; then
+  echo "Draft PR: no review line needed yet."; exit 0
+fi
+if [[ "$(jq -r '.pull_request.user.login // ""' "$event")" == *"[bot]" ]]; then
+  echo "Bot-authored PR: exempt."; exit 0
+fi
+
+# Strip comments and fences, keep the last directive, and turn its separators
+# into tabs: "Reviewed-by<TAB>reviewer<TAB>verdict<TAB>reason".
+line=$(jq -r '.pull_request.body // ""' "$event" | perl -CSD -0777 -ne '
+  s/\r//g;
+  s/<!--.*?-->//gs; s/<!--.*\z//s;
+  s/^[ \t]{0,3}(`{3,}|~{3,}).*?^[ \t]{0,3}\1[ \t]*$//gms;
+  s/^[ \t]{0,3}(`{3,}|~{3,}).*\z//ms;
+  my $last = "";
+  while (/^ {0,3}(?:[-*+][ \t]+)?(Reviewed-by|Review-override):[ \t]*(.*)$/gmi) { $last = "$1\t$2" }
+  $last =~ s/[ \t]+$//;
+  $last =~ s/[ \t]*(?:\x{2014}|\x{2013}|[ \t]-[ \t])[ \t]*/\t/g;
+  print $last;')
+
+[[ -n "$line" ]] || fail "No review line in the PR body."
+IFS=$'\t' read -r key a b c <<<"$line"
+key=$(printf '%s' "$key" | tr '[:upper:]' '[:lower:]')
+
+if [[ "$key" == "reviewed-by" ]]; then
+  placeholder "$a" && fail "The review line names no reviewer: $a"
+  verdict=$(printf '%s' "$b" | tr '[:lower:]' '[:upper:]')
+  case "$verdict" in
+    APPROVE|APPROVED) echo "Review recorded: $a — APPROVE"; exit 0 ;;
+    NON-BLOCKING)
+      placeholder "$c" && fail "A NON-BLOCKING line needs the lead's reason."
+      echo "Review recorded: $a — NON-BLOCKING — $c"; exit 0 ;;
+    *) fail "The review line is not APPROVE or NON-BLOCKING: $b" ;;
+  esac
+fi
+
+mode=$(printf '%s' "$a" | tr '[:upper:]' '[:lower:]')
+case "$mode" in
+  skipped|self) ;;
+  *) fail "Review-override must be \"skipped\" or \"self\": $a" ;;
+esac
+placeholder "$b" && fail "Review-override needs a reason."
+echo "Review override ($mode): $b${c:+ — $c}. The lead owns this merge."
