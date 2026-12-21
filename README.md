@@ -2,7 +2,7 @@
 
 AI coding agents forget what is true, say "done" when it is not, and sometimes wipe data. This framework adds a few plain markdown files to your project, so every agent session starts from the same facts and has instructions to show how it checked its work.
 
-I use AGF in my own projects and share occasional snapshots. I can’t promise support or a release schedule. Start with the shared state files. Test any hooks you adopt in a disposable checkout before relying on them. A static installation check cannot prove that a tool will block an action.
+I use AGF in my own projects and share occasional snapshots. I can’t promise support or a release schedule, and rough edges/issues are to be expected — feedback and bug reports are welcome. Everything here is plain markdown and shell scripts with no malicious intent, but still let your own agent inspect the scripts before running anything. Start with the shared state files, and test any hooks you adopt in a disposable checkout before relying on them. A static installation check cannot prove that a tool will block an action.
 
 ## Try it in 30 seconds
 
@@ -44,8 +44,11 @@ Every rule here exists because an agent really made the mistake:
 | Proposed a $50 paid re-download while a backup held the exact data | Check what you already have first |
 | Said "CI is green" when the CI jobs were skipped and never ran | Confirm each required job ran and passed |
 | Claimed "deployed" because a string was in a file | No claim without a check you can re-run |
+| Leaked `.env` values into `.jsonl` session logs | Safe-use hints + `scripts/secret-leak-scan.sh` (counts hits without printing secrets) |
+| Ignored half the rules docs and skipped tests before "done" | `scripts/usage-report.sh` + `scripts/trace-check.sh` on real session logs |
+| Passed "INSTALL VERIFIED" even when both Git hooks were empty | Static integrity check + ON vs. OFF hook test (`scripts/verify-install.sh`) |
 
-Read the [ten case studies](curriculum/case-studies/). To try [the skipped CI job example](curriculum/case-studies/06-green-but-never-ran.md) locally, run `bash examples/required-job.sh` in this checkout. It uses synthetic results and needs no credentials.
+Read all [14 case studies and the plain-English "problems solved" map](curriculum/case-studies/). To try [the skipped CI job example](curriculum/case-studies/06-green-but-never-ran.md) locally, run `bash examples/required-job.sh` in this checkout. It uses synthetic results and needs no credentials.
 
 ## Grow when you need it
 
