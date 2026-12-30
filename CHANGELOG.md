@@ -4,6 +4,60 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.7.0] - 2026-12-31
+
+### Added
+
+- Opt-in guards for Codex and Antigravity: `hooks/native/` has an adapter that
+  runs the existing secret-read and destructive-write guards on native tool
+  calls, native edits and shell here-documents that write a file.
+  `scripts/native-guards.py` checks, enables and disables it per project and
+  keeps other hooks. No install level turns it on. Tested with simulated
+  events and in one small ON/OFF trial in both agents on 2026-12-30
+  ([ADR-0018](docs/decisions/0018-native-guard-adapters.md)); see the coverage
+  table and the ON/OFF check in
+  [hooks/native/README.md](hooks/native/README.md).
+- Case studies 11 to 14 and a plain-English map of the problems they cover.
+
+### Changed
+
+- README: two real incidents first, a shorter disclaimer, and a table of which
+  agents install the files and which ones run the guards.
+- The docs now say that `scripts/verify-install.sh` is static and that an
+  ON/OFF test of a guard is a separate experiment.
+- Install prompts and commands pinned to `v0.7.0`. Apart from the version, the
+  prompts did not change, and no new agent install runs were made.
+
+### Fixed
+
+- The destructive-write hook looked for `SCAN_EXEMPT_PATHS` anywhere in the full
+  path. A project below a folder named `docs/` or `memory/` was skipped
+  completely, without a message. The paths now count from the project root.
+  v0.6.0 and older have this bug.
+
+  What changes for you: files outside the project are now checked, also notes
+  that an agent keeps in your home folder. A pattern that names a full path no
+  longer matches; write it from the project root (`/docs/`).
+  Existing installs keep the old hook until you review and copy the new
+  `pre-write-destructive-scan.sh`. Do not use `install.sh --force`
+  for that: it also replaces your config. Until you copy it,
+  `scripts/native-guards.py` refuses the project, because the scripts differ.
+
+The Claude Code hooks stay fail-open.
+
+### Known limits
+
+- If Codex or Antigravity ends a hook that hangs as a whole, the call runs
+  unchecked.
+- The live trial was one small run per case. Codex does not list blocked calls
+  in the history that we read, so the proof for the `.env` block in Codex is
+  weaker than for the write blocks
+  ([ADR-0018](docs/decisions/0018-native-guard-adapters.md)).
+- The guards catch accidents. They do not stop an agent that hides a write, and
+  they do not check commands that run a deletion.
+
 ## [0.6.0] - 2026-12-21
 
 First public release. It also has everything listed under 0.5.0, 0.4.0 and

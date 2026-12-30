@@ -5,7 +5,7 @@ The full map of the framework. New here? Start with the 30-second install in the
 Manual install from a clone, for reference:
 
 ```bash
-git clone --branch v0.6.0 https://github.com/rosskovt/agent-governance-framework
+git clone --branch v0.7.0 https://github.com/rosskovt/agent-governance-framework
 cd your-project
 ../agent-governance-framework/scripts/install.sh --level 0
 ```
@@ -74,6 +74,7 @@ templates/         — copy-in files (state, backlog, handoff, sprints, memory) 
 templates/instructions/ — Level 1–3 rule sections that install.sh inserts into the instruction files
 skills/            — 7 discipline skills (Claude Code Skill format, adaptable)
 hooks/             — executable guardrail hooks + wiring instructions
+hooks/native/      — opt-in adapter that runs two of the guards in Codex and Antigravity
 prompts/           — paste-in install prompts for your own agent (Beginner, Intermediate, Advanced)
 scripts/           — install + verifiers: install, verify-install, verify-closeout, verify-framework, memory hub check/link, worktree preflight, next-backlog-id, close-backlog-task
 curriculum/        — level-by-level adoption guide + incident case studies
@@ -91,4 +92,4 @@ examples/toy-project/ — fixture for dry-runs and curriculum exercises
 
 - Not a CI system. Gates here run at agent-time and commit-time; wire heavyweight checks into your own CI.
 - Not a prompt library. The templates encode *process*, not product prompts.
-- Not tool lock-in. Levels 0–2 share Markdown rules and Git checks. Managed hook setup requires Python 3. Level 3 ships Claude Code hooks (see [ADAPTING.md](../ADAPTING.md)).
+- Not tool lock-in. Levels 0–2 share Markdown rules and Git checks. Managed hook setup requires Python 3. Level 3 ships Claude Code hooks (other agents: [ADAPTING.md](../ADAPTING.md)).

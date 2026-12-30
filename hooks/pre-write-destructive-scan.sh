@@ -11,6 +11,9 @@
 #            Config lookup order: $HOOKS_CONFIG env override ->
 #            $CLAUDE_PROJECT_DIR/.claude/hooks.config -> ../hooks.config
 #            relative to this script -> hooks.config next to this script.
+#            SCAN_EXEMPT_PATHS is matched against the path from the project
+#            root ("/docs/a.sql"). A parent folder of the project never counts,
+#            and a file outside the project is never exempt.
 # Signal   : no output lets the Write go to Claude Code's normal permission
 #            check; a PreToolUse "deny" (hookSpecificOutput) stops it. Exit 0
 #            either way. Never print an "approve"/"allow": that skips the
@@ -48,11 +51,12 @@ else
   RAW_MODE=1
 fi
 
-# field <tool_name|file_path|content> — extract from the hook's stdin JSON.
+# field <tool_name|cwd|file_path|content> — extract from the hook's stdin JSON.
 field() {
   if command -v jq >/dev/null 2>&1; then
     case "$1" in
       tool_name) printf '%s' "$INPUT" | jq -r '.tool_name // .toolName // ""' 2>/dev/null ;;
+      cwd) printf '%s' "$INPUT" | jq -r '.cwd // ""' 2>/dev/null ;;
       *) printf '%s' "$INPUT" | jq -r --arg k "$1" '(.tool_input // .toolInput // {})[$k] // ""' 2>/dev/null ;;
     esac
   elif command -v python3 >/dev/null 2>&1; then
@@ -65,6 +69,8 @@ except Exception:
     sys.exit(0)
 if k == "tool_name":
     print(d.get("tool_name") or d.get("toolName") or "")
+elif k == "cwd":
+    print(d.get("cwd") or "")
 else:
     ti = d.get("tool_input") or d.get("toolInput") or {}
     print(ti.get(k) or "")' "$1" 2>/dev/null
@@ -83,9 +89,58 @@ else:
 FILEPATH="$(field file_path)"
 CONTENT="$(field content)"
 
+# real_path <absolute path>: set REAL to it with links, "." and ".." resolved.
+# The file and its folders may not exist yet. Returns 1 when a link cannot be
+# read or loops. Shell only: realpath is missing on some systems.
+real_path() {
+  local rest="$1" part link hops=0
+  REAL=""
+  while [ -n "$rest" ]; do
+    part="${rest%%/*}"
+    case "$rest" in */*) rest="${rest#*/}" ;; *) rest="" ;; esac
+    case "$part" in ''|.) continue ;; ..) REAL="${REAL%/*}"; continue ;; esac
+    if [ -L "$REAL/$part" ] && [ -d "$REAL/$part" ]; then
+      REAL="$(cd -P "$REAL/$part" 2>/dev/null && pwd -P)" && [ -n "$REAL" ] || return 1
+      REAL="${REAL%/}"
+    elif [ -L "$REAL/$part" ]; then
+      hops=$((hops+1)); [ "$hops" -le 40 ] || return 1
+      link="$(readlink "$REAL/$part" 2>/dev/null)" && [ -n "$link" ] || return 1
+      case "$link" in /*) REAL="" ;; esac
+      rest="$link/$rest"
+    else
+      REAL="$REAL/$part"
+    fi
+  done
+}
+
+# project_path: set SHOWN to FILEPATH from the project root ("/docs/a.sql").
+# Returns 1 when the file is outside the project or its place is not certain.
+# Root: $CLAUDE_PROJECT_DIR, else the project this script is installed in,
+# else the call's own folder.
+project_path() {
+  local cwd root path="$FILEPATH"
+  cwd="$(field cwd)"
+  root="${CLAUDE_PROJECT_DIR:-}"
+  if [ ! -d "$root" ]; then
+    case "$SCRIPT_DIR" in */.claude/hooks) root="${SCRIPT_DIR%/.claude/hooks}" ;; *) root="${cwd:-$PWD}" ;; esac
+  fi
+  case "$root" in /*) ;; *) return 1 ;; esac
+  # Without a JSON parser an escaped character in the path is not decoded.
+  if [ "$RAW_MODE" = 1 ]; then case "$path$cwd" in *\\*) return 1 ;; esac; fi
+  case "$path" in
+    ''|'~'*) return 1 ;;
+    /*) ;;
+    *) case "${cwd:=$root}" in /*) path="$cwd/$path" ;; *) return 1 ;; esac ;;
+  esac
+  real_path "$root" || return 1
+  root="$REAL"
+  real_path "$path" || return 1
+  case "$REAL" in "$root"/*) SHOWN="${REAL#"$root"}" ;; *) return 1 ;; esac
+}
+
 # Exempt paths (docs/memory/runbooks legitimately QUOTE destructive commands).
-if [ -n "${SCAN_EXEMPT_PATHS:-}" ] \
-   && printf '%s' "$FILEPATH" | grep -qE "$SCAN_EXEMPT_PATHS"; then
+if [ -n "${SCAN_EXEMPT_PATHS:-}" ] && project_path \
+   && printf '%s' "$SHOWN" | grep -qE "$SCAN_EXEMPT_PATHS"; then
   approve
 fi
 

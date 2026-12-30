@@ -19,8 +19,9 @@ DESTRUCTIVE_PATTERNS='rm -rf|git push --force|git reset --hard|DELETE FROM|TRUNC
 # install.sh generates this; regenerate any time with: openssl rand -hex 8
 BYPASS_SALT='{{GENERATED_AT_INSTALL}}'
 
-# Paths exempt from scanning (regex on file_path): docs, reports, memory notes
-# legitimately QUOTE destructive commands.
+# Paths exempt from scanning (regex on the path from the project root, such as
+# /docs/a.sql). Files outside the project are never exempt. Docs, reports and
+# memory notes legitimately QUOTE destructive commands.
 SCAN_EXEMPT_PATHS='docs/|memory/|\.md$'
 
 # Use AGF_PRIVATE_BACKUP_DIR or a per-project folder in $HOME/private-backups

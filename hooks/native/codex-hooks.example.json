@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "ROOT=$(git rev-parse --show-toplevel 2>/dev/null); OUT=$(python3 -I \"$ROOT/.claude/hooks/native-guard-adapter.py\" --harness codex --timeout 20 2>/dev/null); if [ $? -eq 42 ]; then printf '%s' \"$OUT\"; else echo 'AGF guard: the adapter did not finish, so the call was not checked' >&2; exit 2; fi",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

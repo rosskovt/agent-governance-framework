@@ -25,7 +25,7 @@ Use this table as a quick lookup when you hit a failure mode and want the exact 
 | Safety hook skips user prompts or misses `grep`/`Bash` | [11 · Hook that silently approved everything](11-hook-that-silently-approved-everything.md) | Silent-allow hook contract + `Read\|Grep\|Bash` secret guard |
 | Blocked agent reads secret path from hint and logs secrets | [12 · Telling an agent where secrets live](12-telling-an-agent-where-secrets-live.md) | Safe-use hints (`ENV_SAFE_USE_HINT`) + `scripts/secret-leak-scan.sh` |
 | Rules pile up unread; doc "enforced" claims drift | [13 · Rules written, never opened](13-rules-written-but-never-opened.md) | `usage-report.sh`, `trace-check.sh`, `check-enforcement-claims.sh`, `eval-run.sh` |
-| Empty hooks or bad config still pass "INSTALL VERIFIED" | [14 · Empty hooks passed the verifier](14-empty-hooks-passed-the-verifier.md) | Static integrity verifier (`verify-install.sh`) + ON vs. OFF hook test |
+| Empty hooks or bad config still pass "INSTALL VERIFIED" | [14 · Empty hooks passed the verifier](14-empty-hooks-passed-the-verifier.md) | Static file check (`verify-install.sh`, never runs a hook) + a separate ON vs. OFF experiment you run yourself |
 
 ## All 14 case studies
 

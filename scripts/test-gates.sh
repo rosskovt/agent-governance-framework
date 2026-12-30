@@ -127,7 +127,7 @@ make_repo c1
 verify_case "case 1 clean tree" "$REPO" "$WORK/ban-ok" 0 yes
 
 make_repo c2
-printf '%s\n' "Canonical: https://raw.githubusercontent.com/$OWNER/agent-governance-framework/v0.6.0/get.sh" >> "$REPO/README.md"
+printf '%s\n' "Canonical: https://raw.githubusercontent.com/$OWNER/agent-governance-framework/v0.7.0/get.sh" >> "$REPO/README.md"
 verify_case "case 2 canonical raw URL is allowed" "$REPO" "$WORK/ban-ok" 0 yes
 verify_case "case 4b canonical URL with owner ban-word" "$REPO" "$WORK/ban-owner" 0 yes
 

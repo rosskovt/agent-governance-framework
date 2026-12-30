@@ -188,7 +188,8 @@ exempt_paths_ok() { # exempt_paths_ok <pattern>: probe the hook's grep decision 
   for p in /zq/kx.sh /zq/kx.sql /zq/kx.py /zq/kx.ts; do
     grep -qE "$pat" < <(printf '%s' "$p") && hits=$((hits + 1)); done
   if [[ $hits -eq 4 ]]; then bad "SCAN_EXEMPT_PATHS matches every sample path, so the destructive-write hook skips all files"; return; fi
-  for p in "$PWD/kx.sh" "$PWD/kx.sql" "$PWD/kx.py" "$PWD/kx.ts"; do
+  # The hook matches from the project root, so a parent folder name is no issue.
+  for p in /kx.sh /kx.sql /kx.py /kx.ts; do
     grep -qE "$pat" < <(printf '%s' "$p") && hits=$((hits + 1)); done
   if [[ $hits -gt 0 ]]; then unver "SCAN_EXEMPT_PATHS matches ordinary code paths in this project; the destructive-write hook skips those files, inspect by hand"
   else ok "SCAN_EXEMPT_PATHS does not match the sample code paths"; fi

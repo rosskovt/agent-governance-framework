@@ -10,9 +10,9 @@ Install runs were done on Claude Code, Codex and the Cursor command-line agent (
 |---|---|---|---|---|---|
 | Agent instructions file | `CLAUDE.md` | `AGENTS.md` | `GEMINI.md` | `.cursor/rules/` or `AGENTS.md` | Whatever the tool auto-loads; else paste at session start |
 | Discipline skills (`skills/`) | `.claude/skills/<name>/SKILL.md`, auto-triggered | Inline the skill body into `AGENTS.md` sections | Skills folder or inline into `GEMINI.md` | `.cursor/rules/` entries with glob/description triggers | Paste relevant skill into the task prompt |
-| Pre-write destructive scan (hook) | `PreToolUse` hook, blocks the tool call | Codex supports hooks. AGF supplies no tested Codex adapter. Use the Git checks and review process where applicable. | Same as Codex | Same as Codex | Same as Codex |
+| Pre-write destructive scan (hook) | `PreToolUse` hook, blocks the tool call | Opt-in [adapter](hooks/native/README.md), simulated tests and one small live trial. Also use the Git checks and review process. | Antigravity: same as Codex. Gemini CLI: no adapter | No adapter. Use the Git checks and review process | Same as Cursor |
 | Session-start memory injection (hook) | `SessionStart` hook | Put a "read `memory/MEMORY.md` first" instruction at the top of `AGENTS.md` | Same in `GEMINI.md` | Same as Codex | Same |
-| Env-secret redirect (hook) | `PreToolUse` Read hook | Convention: document canonical env path in `AGENTS.md`; add secrets to `.gitignore` | Same in `GEMINI.md` | Same | Same |
+| Env-secret redirect (hook) | `PreToolUse` hook on `Read`, `Grep`, `Bash` | Same adapter. Also name safe-use commands (never the secret path) in `AGENTS.md`; add secrets to `.gitignore` | Antigravity: same adapter. Same text in `GEMINI.md` | Safe-use commands and `.gitignore` | Same as Cursor |
 | Pre-commit gate | `.githooks/pre-commit` (plain git — works everywhere) | Same | Same | Same | Same |
 | Closeout verifier (`verify-closeout.sh`) | Plain bash + git — works everywhere | Same | Same | Same | Same |
 | Subagent dispatch | `Agent` tool / Task | Spawn separate `codex exec` runs | Headless CLI (read-only mode) or orchestrator thread | Cursor background agents | Separate sessions with the dispatch template as the prompt |
@@ -24,7 +24,7 @@ If your team mixes agents (e.g., Claude Code, Codex, and Gemini/Antigravity), ke
 
 ## What degrades without hooks
 
-[Codex hooks](https://developers.openai.com/codex/hooks/) include `SessionStart` and `PreToolUse`. Non-managed hooks require trust review. The bundled settings target Claude Code. Matching event names alone do not establish compatibility. The alternatives in the table describe AGF coverage only.
+[Codex hooks](https://developers.openai.com/codex/hooks/) include `SessionStart` and `PreToolUse`. Non-managed hooks require trust review. The bundled settings target Claude Code. Matching event names alone do not establish compatibility. The alternatives in the table describe AGF coverage only. For two of the guards there is an opt-in [adapter for Codex and Antigravity](hooks/native/README.md).
 
 Local hooks cover particular events and can be missing, disabled or skipped. Use independent CI or runtime permissions for required controls. Without the supplied Claude Code hooks:
 

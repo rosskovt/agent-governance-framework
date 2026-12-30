@@ -71,8 +71,8 @@ worktree where the scan hook had never been installed.)
 
 It reads only the content of Claude Code `Write` calls. Shell commands (`Bash`) and `Edit` are not
 checked, so an agent can still run or edit in the same command. Paths that match
-`SCAN_EXEMPT_PATHS` are skipped (default `docs/`, `memory/`, `.md`; the pattern is searched anywhere
-in the full path, so a project under a folder such as `docs/` is skipped completely). It is a text
+`SCAN_EXEMPT_PATHS` are skipped (default `docs/`, `memory/`, `.md`; counted from the project root as
+`/docs/a.sql`; files outside the project are always checked; v0.6.0 and older match the full path). It is a text
 match on your configured patterns and lets the write through when its config is missing. It adds to
 backups and independent access controls (for example a database user without delete rights); it does
 not replace them.
@@ -190,8 +190,8 @@ echo '{"tool_name":"Bash","tool_input":{"command":"cat .env.local"}}' \
 or `"permissionDecision":"allow"` for a normal call: in a real Claude Code run
 that skipped the user's permission prompt for a file outside the project
 (ADR-0013). The `Bash` check is text matching, so it is best effort, not a
-sandbox; `ENV_BASH_GUARD=off` turns it off. Other agents (Codex, Gemini) do not
-run these hooks.
+sandbox; `ENV_BASH_GUARD=off` turns it off. Codex and
+Antigravity can use both guards through the opt-in [adapter](native/README.md).
 
 ### session-start-inject-memory.sh
 

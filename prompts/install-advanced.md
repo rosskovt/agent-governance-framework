@@ -21,7 +21,7 @@ How to use: open Claude Code in your project folder, copy everything inside the 
 
 ```text
 Install the Advanced level (Levels 0 to 3) of the Agent Governance Framework into this project (the current folder).
-Framework: https://github.com/rosskovt/agent-governance-framework, pinned tag v0.6.0.
+Framework: https://github.com/rosskovt/agent-governance-framework, pinned tag v0.7.0.
 
 This level is for Claude Code only. If you are not Claude Code, stop now and tell the user to use the Intermediate prompt.
 
@@ -37,7 +37,7 @@ Step 1. Ask. If the user already gave the three answers in this message, skip th
   3. What command runs the tests? (say "none" if there are no tests yet)
 
 Step 2. Get the framework at the pinned tag:
-  FW=$(mktemp -d "${TMPDIR:-/tmp}/agent-governance-framework-v0.6.0.XXXXXX") && git clone --quiet --depth 1 --branch v0.6.0 https://github.com/rosskovt/agent-governance-framework "$FW" && echo "FW=$FW"
+  FW=$(mktemp -d "${TMPDIR:-/tmp}/agent-governance-framework-v0.7.0.XXXXXX") && git clone --quiet --depth 1 --branch v0.7.0 https://github.com/rosskovt/agent-governance-framework "$FW" && echo "FW=$FW"
 If this fails, stop and tell the user. Do not run anything else. Shell variables may not survive between your commands: note the printed FW path and use it in every later step.
 A warning that the tag "is not a commit", or a "detached HEAD" note, is normal for a pinned tag.
 If the folder is not a git repository yet, run "git init" first.

@@ -8,7 +8,7 @@ How to use: open your agent in your project folder, copy everything inside the b
 
 ```text
 Install the Beginner level of the Agent Governance Framework into this project (the current folder).
-Framework: https://github.com/rosskovt/agent-governance-framework, pinned tag v0.6.0.
+Framework: https://github.com/rosskovt/agent-governance-framework, pinned tag v0.7.0.
 
 Rules for you:
 - Change files only inside this project. The one exception is a temporary copy of the framework (step 2).
@@ -21,11 +21,11 @@ Step 1. Ask. If the user already gave the three answers in this message, skip th
   3. What command runs the tests? (say "none" if there are no tests yet)
 
 Step 2. Get the framework at the pinned tag:
-  FW=$(mktemp -d "${TMPDIR:-/tmp}/agent-governance-framework-v0.6.0.XXXXXX") && git clone --quiet --depth 1 --branch v0.6.0 https://github.com/rosskovt/agent-governance-framework "$FW" && echo "FW=$FW"
+  FW=$(mktemp -d "${TMPDIR:-/tmp}/agent-governance-framework-v0.7.0.XXXXXX") && git clone --quiet --depth 1 --branch v0.7.0 https://github.com/rosskovt/agent-governance-framework "$FW" && echo "FW=$FW"
 If this fails, stop and tell the user. Do not run anything else. Shell variables may not survive between your commands: note the printed FW path and use it in every later step.
 A warning that the tag "is not a commit", or a "detached HEAD" note, is normal for a pinned tag.
 If the folder is not a git repository yet, run "git init" first.
-If you cannot run shell commands: tell the user to download the repository at tag v0.6.0, then copy the files in the table of curriculum/level-0.md by hand, and do the checks of step 6 by reading the files.
+If you cannot run shell commands: tell the user to download the repository at tag v0.7.0, then copy the files in the table of curriculum/level-0.md by hand, and do the checks of step 6 by reading the files.
 
 Step 3. Install:
   "$FW/scripts/install.sh" --level 0 --target .
