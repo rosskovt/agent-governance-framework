@@ -6,6 +6,74 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-31
+
+A security fix for the secret-file guard. Other guards did not change.
+
+### Fixed
+
+- The secret-file guard missed two kinds of search filter in the agent's own
+  search tool: "all but x" (`!*.md`) and "x in the top folder" (`/.env`). Such a
+  search could show a secrets file. Now `!x` counts as an exclude, so `!.env*`
+  is still allowed, and `/x` counts as `x`. Several Antigravity filters are
+  judged together. v0.7.0 and older have this bug. Found with synthetic data.
+
+  A filter with a folder in it (`/config/**`, `config/*`) is now also compared
+  from the folder where the search tool starts. An exclude with a folder in it
+  (`!config/**`, `!/.env`) does not count, so a search with one is blocked if it
+  would reach a secrets file that Git does not ignore.
+
+  `**` between slashes now also stands for no folder at all, as in ripgrep:
+  `config/**/.env` reaches `config/.env`. Names in a `{a,b}` filter are no
+  longer replaced by files of the folder where the hook runs.
+
+  Several filters in one string (`*.md .env`, `*.md,.env`) are now split the way
+  Claude Code's own search splits them: at white space, and at commas outside
+  `{}`. The last filter that matches wins, so `* !.env` is allowed. Checked with
+  the real Claude Code 2.1.358 search tool and a fake local API, without a model.
+  Other agents pass the text on as one filter, and the adapter says so. A shell
+  `rg --hidden -g '/config/**'` with a leading slash is now checked too.
+
+  Claude Code's search with a path below the project root (`path: config`) reads
+  a `config/.env` that only the root `.gitignore` covers. The guard now blocks
+  that, and a search in a folder that is ignored itself. A search from the root
+  works as before. A shell `rg -g 'config/**'` without `--hidden` also reads
+  hidden files that the filter names, and is now blocked; `-g '*.ts'` and
+  `-g '!.env*'` at the end are not. What the real tools read, how to
+  repeat it and what is still missed:
+  [search-ignore-rules.md](docs/evidence/search-ignore-rules.md).
+
+### Update an existing install
+
+Existing installs keep the old files. Review the new ones, then copy them to
+`.claude/hooks/` in your project:
+
+- `hooks/pre-read-env-rewrite.sh`: every project that uses this guard.
+- `hooks/native/native-guard-adapter.py`: also copy this one if you turned on
+  the guard for Codex or Antigravity.
+
+Do not use `install.sh --force` for that: it also replaces your config. Until
+the files match, `scripts/native-guards.py` refuses the project.
+
+### Known limits
+
+- A Git project inside the project (not a submodule) can still be read by a
+  search that starts in the outer project.
+- Unusual `rg` options, and filters that come from a variable or a config file,
+  are not seen.
+- Which ripgrep version Antigravity uses is not known. The guard treats it as
+  15.1.
+- Some harmless searches are blocked.
+- The live ON/OFF trial from 0.7.0 was not repeated with this version.
+
+The guard catches accidents. It does not make secrets safe from an agent that
+can run commands.
+
+### Changed
+
+- Install prompts and commands pinned to `v0.7.1`. Apart from the version, the
+  prompts did not change, and no new agent install runs were made.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

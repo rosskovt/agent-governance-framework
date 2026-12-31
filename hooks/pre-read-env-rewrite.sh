@@ -2,28 +2,18 @@
 # pre-read-env-rewrite.sh — Claude Code PreToolUse hook (matcher: Read|Grep|Bash).
 #
 # Purpose  : Stop the agent from reading a secrets file that matches
-#            ENV_BLOCK_PATTERN. The deny says the secrets exist and must not
-#            be read or printed, and points at ENV_SAFE_USE_HINT: commands
-#            that use a secret without showing it. Checks:
-#              Read  file_path matches the pattern
-#              Grep  path or glob matches the pattern
-#              Bash  a word of the command names a matching file, or a
-#                    recursive grep (or rg --hidden / -uu) would search a
-#                    folder that holds a matching file, with no exclude for it
-#            The Bash check reads the command text (awk): best effort, not a
-#            sandbox. Threat model: an agent that reads a secrets file BY
-#            ACCIDENT (a repo-wide grep, a cat). An agent that wants the value
-#            can always get it; keep real secrets out of the project folder.
-# Config   : ENV_BLOCK_PATTERN, ENV_SAFE_USE_HINT, ENV_BASH_GUARD sourced from
-#            .claude/hooks.config (see hooks.config.example). Lookup order:
-#            $HOOKS_CONFIG -> $CLAUDE_PROJECT_DIR/.claude/hooks.config ->
-#            ../hooks.config relative to this script -> alongside this script.
+#            ENV_BLOCK_PATTERN: by name, or by a search that would read it. The
+#            deny points at ENV_SAFE_USE_HINT: commands that use a secret
+#            without showing it. Best effort against a read BY ACCIDENT, not a
+#            sandbox; keep real secrets out of the project folder.
+# Config   : ENV_BLOCK_PATTERN, ENV_SAFE_USE_HINT, ENV_BASH_GUARD in hooks.config
+#            (looked up in the order below).
 # Signal   : no output = Claude Code's normal permission check decides. A block
-#            prints a PreToolUse "deny" (hookSpecificOutput). Exit 0 either way.
-#            Never print "approve"/"allow": that skips the user's permission
-#            prompt (seen in a real run, ADR-0013).
+#            prints a PreToolUse "deny"; exit 0 either way. Never print "allow":
+#            that skips the user's permission prompt (a real run, ADR-0013).
 # Fail-open: missing config or unset pattern => warn on stderr, no output.
 # Parsing  : jq -> python3 -> grep heuristic (checks Bash on the raw payload).
+# shellcheck disable=SC2053,SC2206  # unquoted on purpose: globs, and splits at "/"
 set -u
 
 allow() { exit 0; }
@@ -44,10 +34,7 @@ fi
 [ -n "${ENV_BLOCK_PATTERN:-}" ] || { warn "ENV_BLOCK_PATTERN unset — failing open"; allow; }
 
 INPUT="$(cat)"
-# Parser choice is made once, here: field() runs in a subshell, so it cannot
-# set a flag for the caller.
-HEURISTIC=0
-command -v jq >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 || HEURISTIC=1
+HEURISTIC=0; command -v jq >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 || HEURISTIC=1
 field() { # field <name>: tool_name and cwd are top level, the rest is tool_input
   if command -v jq >/dev/null 2>&1; then
     case "$1" in
@@ -59,17 +46,11 @@ field() { # field <name>: tool_name and cwd are top level, the rest is tool_inpu
     printf '%s' "$INPUT" | python3 -c '
 import json, sys
 k = sys.argv[1]
-try:
-    d = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-if k == "tool_name":
-    print(d.get("tool_name") or d.get("toolName") or "")
-elif k == "cwd":
-    print(d.get("cwd") or "")
-else:
-    ti = d.get("tool_input") or d.get("toolInput") or {}
-    print(ti.get(k) or "")' "$1" 2>/dev/null
+try: d = json.load(sys.stdin)
+except Exception: sys.exit(0)
+if k == "tool_name": print(d.get(k) or d.get("toolName") or "")
+elif k == "cwd": print(d.get(k) or "")
+else: print((d.get("tool_input") or d.get("toolInput") or {}).get(k) or "")' "$1" 2>/dev/null
   else
     printf '%s' "$INPUT" \
       | grep -oE "\"$1\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -n1 \
@@ -77,8 +58,7 @@ else:
   fi
 }
 
-# esc: text safe inside a JSON string. Quotes, backslashes and every control
-# character go; a broken JSON answer would not block anything.
+# esc: text safe inside a JSON string; a broken JSON answer would block nothing.
 esc() { printf '%s' "$1" | tr '\n\t' '  ' | tr -d '"\\' | tr -d '[:cntrl:]'; }
 HINT="${ENV_SAFE_USE_HINT:-the safe-use commands in the Security section of CLAUDE.md or AGENTS.md (for example: run the command with the env loaded in a child process; check that a key exists by name only)}"
 deny() { # deny <what>
@@ -151,97 +131,149 @@ parse() {
 hidden() { case "/$1" in */.*) return 0 ;; *) return 1 ;; esac; }
 # glob_hits <relpath> <glob>: the glob matches the file's name, a folder name,
 # or its path (as rg, grep, Grep use it). A one-level {a,b} list is expanded.
+# Needs set -f, or a name in the glob turns into files of the current folder.
+# names=1: as rg: "*" stays in one folder, a glob with "/" counts from the top.
 glob_hits() {
-  local p="$1" g="$2" pre alts rest a part
+  local p="$1" g="$2" pre alts rest a part i n seg at exact=0
   case "$g" in
     *\{*,*\}*)
       pre="${g%%\{*}"; rest="${g#*\{}"; alts="${rest%%\}*}"; rest="${rest#*\}}"
-      local IFS=,
-      for a in $alts; do glob_hits "$p" "$pre$a$rest" && return 0; done
+      local IFS=,; for a in $alts; do glob_hits "$p" "$pre$a$rest" && return 0; done
       return 1 ;;
   esac
-  g="${g#\*\*/}"
-  # shellcheck disable=SC2053  # the right side is a glob on purpose
-  [[ $p == $g || $p == */$g ]] && return 0
-  local IFS=/
-  for part in $p; do
-    # shellcheck disable=SC2053
-    [[ $part == $g ]] && return 0
+  [[ ${names:-0} = 1 && $g == */?* ]] && exact=1
+  g="${g#/}"; [ "$exact" = 1 ] || g="${g#\*\*/}" # "/x": x in the top folder
+  [[ ${names:-0} = 0 && ( $p == $g || $p == */$g ) ]] && return 0
+  local IFS=/; seg=($p); n=${#seg[@]}; at=(1)
+  for ((i = 1; i <= n; i++)); do
+    [[ $exact = 0 && ${seg[i-1]} == $g && ( $i = "$n" || ${names:-0} = 0 ) ]] && return 0
+    at[i]=$((1 - exact))
   done
-  return 1
+  # "/**/" is also no folder at all. at[i]: the glob so far can end after i parts
+  # of the path. Each part of the glob is one pass, so many "**" stay cheap.
+  case "$exact/$g" in */\*\*/*|1/*) ;; *) return 1 ;; esac
+  case "$g" in */\*\*) g="$g/*" ;; esac
+  for part in $g; do
+    if [ "$part" = '**' ]; then
+      for ((i = 1; i <= n; i++)); do [ "${at[i-1]}" = 1 ] && at[i]=1; done
+    else
+      for ((i = n; i > 0; i--)); do [[ ${at[i-1]} = 1 && ${seg[i-1]} == $part ]]; at[i]=$((! $?)); done
+      at[0]=0
+    fi
+  done
+  [ "${at[n]}" = 1 ]
 }
 any_glob() { # any_glob <relpath> <globs, one per line>
   local g
   while IFS= read -r g; do
     [ -n "$g" ] && glob_hits "$1" "$g" && return 0
-  done <<EOF
-$2
-EOF
+  done <<< "$2"
   return 1
 }
 # excluded <relpath> <excludes>: one <kind>:<glob> per line. b: --exclude (file
 # name), d: --exclude-dir (folder names), a: rg -g '!glob' (either). A glob with
 # "/" never counts: its meaning differs between tools; a wrong guess leaks.
 excluded() {
-  local p="$1" l kind g base part dirs
+  local p="$1" l kind g base part dirs IFS=/
   base="${p##*/}"; dirs=""; case "$p" in */*) dirs="${p%/*}" ;; esac
   while IFS= read -r l; do
     [ -n "$l" ] || continue
     kind="${l%%:*}"; g="${l#*:}"
     case "$g" in */*|'') continue ;; esac
-    if [ "$kind" != d ]; then
-      # shellcheck disable=SC2053  # the right side is a glob on purpose
-      [[ $base == $g ]] && return 0
-    fi
-    if [ "$kind" != b ] && [ -n "$dirs" ]; then
-      for part in $(printf '%s\n' "$dirs" | tr '/' '\n'); do
-        # shellcheck disable=SC2053
-        [[ $part == $g ]] && return 0
-      done
-    fi
-  done <<EOF
-$2
-EOF
+    [[ $kind != d && $base == $g ]] && return 0
+    [ "$kind" = b ] && continue
+    for part in $dirs; do
+      [[ $part == $g ]] && return 0
+    done
+  done <<< "$2"
   return 1
+}
+# negated <x>: the Grep filter "!x" as lines for excluded(). "**/" and a
+# one-level {a,b} list are resolved. rg reads "(" and a new line as plain text.
+negated() (
+  set -f; IFS=; pre=""; alts="$1"; rest=""
+  case "$1" in
+    *\(*|*"$NL"*|*\{,*|*,,*|*,\}*) return ;; # rg skips an empty choice
+    *\{*,*\}*) IFS=,; pre="${1%%\{*}"; rest="${1#*\{}"; alts="${rest%%\}*}"; rest="${rest#*\}}" ;;
+  esac
+  for a in $alts; do a="$pre$a$rest"; printf 'a:%s\n' "${a#\*\*/}"; done
+)
+# pieces <filter>: Claude Code's Grep splits its filter at white space, and at
+# commas outside a closed {} (seen in the real tool, 2.1.358). One per line.
+pieces() {
+  printf '%s\n' "$1" | LC_ALL=C awk -F '([ \t\r\v\f]|\302\240)+' '{ for (f = 1; f <= NF; f++) {
+    split("", in_braces); d = 0; n = length($f)
+    for (i = 1; i <= n; i++) { c = substr($f, i, 1); if (c == "{") o[++d] = i
+      else if (c == "}" && d) for (j = o[d--]; j < i; j++) in_braces[j] = 1 }
+    for (i = 1; i <= n; i++) { c = substr($f, i, 1); printf "%s", (c == "," && !(i in in_braces)) ? "\n" : c }
+    print "" } }'
+}
+# add <one filter>: "!x" goes to X, a name to G. The last match wins, so a name
+# after "!x" undoes it.
+add() { case "$1" in '') ;; '!'*) X="$X$NL$(negated "${1#!}")" ;; *) G="$G$NL$1"; X="" ;; esac; }
+# named <path>: rg without --hidden still reads it, for a "-g" glob names every
+# hidden part of the path (rg -g 'config/**' reads config/.env).
+named() {
+  local part upto="" IFS=/
+  for part in $1; do
+    upto="$upto${upto:+/}$part"
+    case "$part" in .*) any_glob "$2$upto" "$3" || return 1 ;; esac
+  done
+}
+# git_skips <path>: the search in $r skips this git-ignored file. Rules from
+# above $r count, but not if they ignore $r itself. And Claude Code (gi=2) runs
+# rg 14.1.1 as "rg x ." in $r, which forgets them for files right in $r.
+git_skips() {
+  local pre rule
+  in_r() { git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C "$r" "$@" 2>/dev/null; }
+  in_r check-ignore -q -- "$1" || return 1
+  pre="$(in_r rev-parse --show-prefix)"; [ -n "$pre" ] || return 0
+  in_r check-ignore -q . && return 1
+  [ "$gi" = 2 ] || return 0
+  case "$1" in */*) return 0 ;; esac
+  rule="$(printf '%s\0' "$1" | in_r check-ignore -z --stdin -v | tr '\0' '\n' | head -n 1)"
+  [ "$rule" = "$pre.gitignore" ]
 }
 # exposed <root> <visible_only> <includes> <excludes> <use_gitignore>: print the
 # first secret under root that the search would read.
 exposed() {
-  local s r gi="$5"
+  local s r q here up names="$2" gi="$5"; [ "${nocase:-0}" = 0 ] || shopt -s nocasematch; set -f # callers run this in $( ), so it ends there
   r="$(abs "$1")"; [ -d "$r" ] || r="$(dirname "$r")"
-  # An .ignore or .rgignore file can re-include what git ignores: then git's
-  # answer is not the search tool's answer, so it is not used.
-  if [ "$gi" = 1 ] && find "$r" -maxdepth 8 \( -name .git -o -name node_modules \) -prune -o \( -name .ignore -o -name .rgignore \) -print 2>/dev/null | grep -q .; then gi=0; fi
+  r="$(cd "$r" 2>/dev/null && pwd)" || return 1; here="$(cd "$CWD" 2>/dev/null && pwd)"
+  # An .ignore or .rgignore file can re-include what git ignores: skip git then.
+  up="$r"; while [ "$gi" != 0 ] && [ -n "$up" ]; do
+    up="${up%/*}"; grep -qs '^!' "$up/.ignore" "$up/.rgignore" && gi=0; done
+  if [ "$gi" != 0 ] && find "$r" -maxdepth 8 \( -name .git -o -name node_modules \) -prune -o \( -name .ignore -o -name .rgignore \) -print 2>/dev/null | grep -q .; then gi=0; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
-    [ "$2" = 1 ] && [ "$s" != "." ] && hidden "$s" && continue
+    q=""; case "$3|$r" in */*"|$here/"*) q="${r#"$here"/}/" ;; esac
+    [ "$2" = 1 ] && [ "$s" != "." ] && hidden "$s" && ! named "$s" "$q" "$3" && continue
+    [ -n "$4" ] && [ "$s" != "." ] && excluded "$s" "$4" && continue
     if [ -n "$3" ] && [ "$s" != "." ]; then
-      # Include and exclude both match: the tools differ on which wins; deny.
-      if any_glob "$s" "$3"; then printf '%s' "$s"; return 0; fi
+      # rg counts a glob with "/" from its own folder, not from the search path.
+      if { [ "$names" = 0 ] && any_glob "$s" "$3"; } || any_glob "$q$s" "$3"; then printf '%s' "$s"; return 0; fi
       continue
     fi
-    [ -n "$4" ] && [ "$s" != "." ] && excluded "$s" "$4" && continue
     # git-ignored files are skipped, but a glob that names a file reads it (real
     # run: Grep glob ".env*" read an ignored .env). No repo hooks or fsmonitor.
-    [ "$gi" = 1 ] && [ "$s" != "." ] && git -c core.fsmonitor=false -c core.hooksPath=/dev/null -C "$r" check-ignore -q -- "$s" 2>/dev/null && continue
+    [ "$gi" != 0 ] && [ "$s" != "." ] && git_skips "$s" && continue
     printf '%s' "$s"; return 0
-  done <<EOF
-$(secrets "$1")
-EOF
+  done <<< "$(secrets "$1")"
   return 1
 }
 
 case "$TOOL" in
-  Read)
-    F="$(field file_path)"
-    matches "$F" && deny "$F"
-    allow ;;
+  Read) F="$(field file_path)"; matches "$F" && deny "$F"; allow ;;
   Grep)
-    # Real runs (Claude Code 2.1.336): the Grep tool reads hidden files and
-    # skips git-ignored ones unless its glob names them.
-    F="$(field path)"; G="$(field glob)"
+    # Real runs (2.1.336): Grep reads hidden files, git-ignored ones if named.
+    # literal=1 (from an adapter): that agent passes the text on as one filter.
+    F="$(field path)"; ASKED="$(field glob)"; G=""; X=""; GI=2
+    if [ "$(field literal)" = 1 ]; then # rg drops white space at the end
+      add "${ASKED%"${ASKED##*[![:space:]]}"}"; GI=1; else
+      while IFS= read -r g; do add "$g"; done <<< "$(pieces "$ASKED")"
+    fi
     [ -n "$F" ] && matches "$F" && deny "$F"
-    hit="$(exposed "${F:-.}" 0 "$G" "" 1)"
+    hit="$(exposed "${F:-.}" 0 "$G" "$X" "$GI")"
     [ -n "$hit" ] && deny "${F:-.}/$hit"
     allow ;;
   Bash) ;;
@@ -254,21 +286,23 @@ CMD="$(field command)"
 [ "$HEURISTIC" -eq 1 ] && CMD="$(printf '%s' "$INPUT" | tr '{}[],:' ' ' | tr -d '\\"')"
 [ -n "$CMD" ] || allow
 
-# Byte-wise reading: much faster, and file names are bytes anyway.
-export LC_ALL=C
+export LC_ALL=C # byte-wise reading: much faster, and file names are bytes anyway
 HOOK_PWD="$PWD"
+# rg_glob <glob> [i]: late = the excludes after the last include. rg reads each
+# --iglob (i) after all -g, in any letter case: then only its excludes count.
+rg_glob() {
+  [ "${2:-}" = i ] && [ "$nocase" = 0 ] && { nocase=1; excl=""; late=""; }
+  case "$1" in '!'*) [ "$nocase" = 1 ] && [ "${2:-}" != i ] && return; excl="$excl${NL}a:${1#!}"; late="$late${NL}a:${1#!}" ;; *) incl="$incl${NL}$1"; late="" ;; esac
+}
 RE_REDIR='^[0-9]*[<>]+(.*)$'
 RECORDS="$(parse "$CMD")"
-# The folder each command runs in: cd/pushd move it; ")", "cd -" and popd
-# move it back.
+# The folder each command runs in: cd/pushd move it; ")", "cd -", popd undo it.
 OLDCWD=""; SUBSTACK=""; DIRSTACK_S=""; W=()
 while IFS= read -r rec; do
   case "$rec" in
     w*) W[${#W[@]}]="${rec#w}"; continue ;;
-    '(') SUBSTACK="$CWD
-$SUBSTACK"; continue ;;
-    ')') if [ -n "$SUBSTACK" ]; then CWD="${SUBSTACK%%"$NL"*}"; SUBSTACK="${SUBSTACK#*"$NL"}"; fi
-         continue ;;
+    '(') SUBSTACK="$CWD${NL}$SUBSTACK"; continue ;;
+    ')') if [ -n "$SUBSTACK" ]; then CWD="${SUBSTACK%%"$NL"*}"; SUBSTACK="${SUBSTACK#*"$NL"}"; fi; continue ;;
   esac
   [ "${#W[@]}" -gt 0 ] || continue
   set -- "${W[@]}"; W=()
@@ -283,89 +317,64 @@ $SUBSTACK"; continue ;;
       *[*?[]*)
         if cd "$CWD" 2>/dev/null; then
           for y in $w; do [ -e "$y" ] && matches "$y" && deny "$y"; done
-          cd "$HOOK_PWD" 2>/dev/null || true
-        fi ;;
+          cd "$HOOK_PWD" 2>/dev/null || true; fi ;;
     esac
   done
   # 2. A recursive search. Skip VAR=value words and sudo/command/exec first.
   while [ $# -gt 0 ]; do
     case "$1" in *=*|sudo|command|exec|time|nice) shift ;; *) break ;; esac
   done
-  [ $# -gt 0 ] || continue
-  prog="${1##*/}"; shift
+  [ $# -gt 0 ] || continue; prog="${1##*/}"; shift
   # cd/pushd/popd: later segments run in the new folder (cd sub && grep -r x .).
   case "$prog" in
     cd|pushd)
       while [ $# -gt 0 ]; do case "$1" in -[LPe@]*) shift ;; *) break ;; esac; done
       nd="${1:-${HOME:-}}"
       if [ "$nd" = - ]; then
-        if [ "$prog" = cd ] && [ -n "$OLDCWD" ]; then nd="$CWD"; CWD="$OLDCWD"; OLDCWD="$nd"; fi
-        continue
+        if [ "$prog" = cd ] && [ -n "$OLDCWD" ]; then nd="$CWD"; CWD="$OLDCWD"; OLDCWD="$nd"; fi; continue
       fi
       # shellcheck disable=SC2088  # a literal ~ in the command text, on purpose
       case "$nd" in '~') nd="${HOME:-}" ;; '~/'*) nd="${HOME:-}/${nd#\~/}" ;; '') continue ;; esac
       nd="$(abs "$nd")"
       if [ -d "$nd" ]; then
-        [ "$prog" = pushd ] && DIRSTACK_S="$CWD
-$DIRSTACK_S"
+        [ "$prog" = pushd ] && DIRSTACK_S="$CWD${NL}$DIRSTACK_S"
         OLDCWD="$CWD"; CWD="$(cd "$nd" && pwd)"
       fi
       continue ;;
     popd)
-      [ -n "$DIRSTACK_S" ] && { OLDCWD="$CWD"; CWD="${DIRSTACK_S%%"$NL"*}"; DIRSTACK_S="${DIRSTACK_S#*"$NL"}"; }
-      continue ;;
+      [ -n "$DIRSTACK_S" ] && { OLDCWD="$CWD"; CWD="${DIRSTACK_S%%"$NL"*}"; DIRSTACK_S="${DIRSTACK_S#*"$NL"}"; }; continue ;;
   esac
   case "$prog" in grep|egrep|fgrep|rg) ;; *) continue ;; esac
-  # rg reads every non-hidden file; with --hidden/-uu/-. it reads hidden ones too.
-  # rg -u -u, -uu, -. or --hidden reads hidden files; one -u does not.
+  # rg reads hidden files only with -u -u, -uu, -. or --hidden; one -u does not.
   if [ "$prog" = rg ]; then risky=1; visible=1; else risky=0; visible=0; fi
-  ucount=0
-  incl=""; excl=""; pattern_seen=0; skip_next=""; targets=""
+  ucount=0; incl=""; excl=""; late=""; nocase=0; pattern_seen=0; skip_next=""; targets=""
   for w in "$@"; do
     if [ -n "$skip_next" ]; then
       case "$skip_next" in
-        glob) case "$w" in '!'*) excl="$excl
-a:${w#!}" ;; *) incl="$incl
-$w" ;; esac ;;
-        excl) excl="$excl
-b:$w" ;;
-        excldir) excl="$excl
-d:$w" ;;
-        incl) incl="$incl
-$w" ;;
-        dir) [ "$w" = recurse ] && risky=1 ;;
-        pat) pattern_seen=1 ;;
+        glob|iglob) rg_glob "$w" "${skip_next%glob}" ;;
+        excl) excl="$excl${NL}b:$w" ;; excldir) excl="$excl${NL}d:$w" ;;
+        incl) incl="$incl${NL}$w" ;;
+        dir) [ "$w" = recurse ] && risky=1 ;; pat) pattern_seen=1 ;;
       esac
       skip_next=""; continue
     fi
     case "$w" in
       --recursive|--dereference-recursive|--directories=recurse) [ "$prog" = rg ] || risky=1 ;;
-      --hidden) [ "$prog" = rg ] && visible=0 ;;
-      --unrestricted) ucount=$((ucount+1)) ;;
-      --exclude=*) excl="$excl
-b:${w#*=}" ;;
-      --exclude-dir=*) excl="$excl
-d:${w#*=}" ;;
-      --include=*) incl="$incl
-${w#*=}" ;;
-      --glob=*|-g=*) v="${w#*=}"; case "$v" in '!'*) excl="$excl
-a:${v#!}" ;; *) incl="$incl
-$v" ;; esac ;;
-      -g|--glob) skip_next=glob ;;
-      --exclude) skip_next=excl ;;
-      --exclude-dir) skip_next=excldir ;;
-      --include) skip_next=incl ;;
-      -d|--directories) skip_next=dir ;;
-      -e|-f|--regexp|--file) skip_next=pat ;;
+      --hidden) [ "$prog" = rg ] && visible=0 ;; --unrestricted) ucount=$((ucount+1)) ;;
+      --exclude=*) excl="$excl${NL}b:${w#*=}" ;; --exclude-dir=*) excl="$excl${NL}d:${w#*=}" ;;
+      --include=*) incl="$incl${NL}${w#*=}" ;;
+      --glob=*|-g?*) v="${w#--glob=}"; v="${v#-g}"; rg_glob "${v#=}" ;; --iglob=*) rg_glob "${w#*=}" i ;;
+      -g|--glob) skip_next=glob ;; --iglob) skip_next=iglob ;; --include) skip_next=incl ;;
+      --exclude) skip_next=excl ;; --exclude-dir) skip_next=excldir ;;
+      -d|--directories) skip_next=dir ;; -e|-f|--regexp|--file) skip_next=pat ;;
       --*) ;;
       -*) if [ "$prog" = rg ]; then
-            case "$w" in *.*) visible=0 ;; esac
+            case "$w" in *.*) visible=0 ;; esac; [[ $w =~ ^-[.0acFhHiIlLnNopPqsSuUvwxz]+g$ ]] && skip_next=glob
             u="$(printf '%s' "$w" | tr -cd 'u')"; ucount=$((ucount+${#u}))
           else
             case "$w" in *[rR]*) risky=1 ;; esac
           fi ;;
-      *) if [ "$pattern_seen" -eq 0 ]; then pattern_seen=1; else targets="$targets
-$w"; fi ;;
+      *) if [ "$pattern_seen" -eq 0 ]; then pattern_seen=1; else targets="$targets${NL}$w"; fi ;;
     esac
   done
   [ "$risky" -eq 1 ] || continue
@@ -375,22 +384,16 @@ $w"; fi ;;
   t2=""
   while IFS= read -r t; do
     [ -n "$t" ] || continue
-    if [ -e "$(abs "$t")" ]; then t2="$t2
-$t"; else t2="$t2
-."; fi
-  done <<EOF
-$targets
-EOF
-  targets="$t2"
-  [ -n "$targets" ] || targets="."
+    if [ -e "$(abs "$t")" ]; then t2="$t2${NL}$t"; else t2="$t2${NL}."; fi
+  done <<< "$targets"
+  targets="${t2:-.}"
+  # Include and exclude together: grep and rg differ on which wins; deny. A rg
+  # without --hidden reads a hidden file only if the last match names it.
+  if [ -n "$incl" ]; then excl=""; [ "$visible" = 1 ] && excl="$late"; fi
   while IFS= read -r t; do
     [ -n "$t" ] || continue
     hit="$(exposed "$t" "$visible" "$incl" "$excl" 0)"
     [ -n "$hit" ] && deny "$t/$hit (a recursive search would read it)"
-  done <<EOF
-$targets
-EOF
-done <<EOF
-$RECORDS
-EOF
+  done <<< "$targets"
+done <<< "$RECORDS"
 allow

@@ -116,6 +116,155 @@ expect_deny  bash-exclude-slash    "$(json Bash command "grep -rn KEY config --e
 expect_deny  bash-rg-u-u           "$(json Bash command "rg -u -u KEY config")"
 expect_deny  bash-rg-cluster-dot   "$(json Bash command "rg -.n KEY config")"
 expect_allow bash-rg-single-u      "$(json Bash command "rg -u KEY config")"
+# Grep filters that ripgrep reads as "all but x" (!x) or "x at the top" (/x).
+# Each verdict was compared with rg 15.1 --hidden; "conservative" is stricter.
+gjson() { python3 -c 'import json,sys; print(json.dumps({"tool_name":"Grep","cwd":sys.argv[3],"tool_input":{"path":sys.argv[1],"glob":sys.argv[2],"pattern":"K"}}))' "$1" "$2" "$P"; }
+# ljson: the same from an adapter whose agent passes the text on as ONE filter.
+ljson() { gjson "$1" "$2" | sed 's/"pattern"/"literal": "1", "pattern"/'; }
+mkdir -p "$P/open/sub"; printf 'K=v\n' | tee "$P/open/.env" "$P/open/sub/.env" > "$P/open/a.txt"; printf '!open/.env\n!open/sub/.env\n' >> "$P/.gitignore"
+while read -r want glob; do expect_"$want" "grep-filter-open $glob" "$(gjson open "$glob")"; done <<'EOF'
+deny !*.md
+deny !*.{md,txt}
+deny !sub
+deny !!.env
+deny !.env/
+deny !@(.env)
+deny !.env{,.local}
+deny /.env
+deny /sub/.env
+deny /*.{env,txt}
+allow !.env
+allow !.env*
+allow !**/.env*
+allow !.*
+allow !{.env,*.md}
+allow !*.{md,env}
+allow /a.txt
+allow /*.txt
+allow /src/**
+deny !/.env
+EOF
+mkdir -p "$P/open/old build"; mv "$P/open/.env" "$P/open/old build/.env"; rm "$P/open/sub/.env"; printf '!open/old build/.env\n' >> "$P/.gitignore"
+expect_deny  "grep-filter word of a folder name" "$(gjson open '!build')"
+expect_allow "grep-filter whole folder name" "$(ljson open '!old build')"
+rm -rf "$P/open"
+# "/x" counts from the folder where rg starts, also when a search path is set.
+expect_deny  "grep-filter-path config /config/**" "$(gjson config '/config/**')"
+expect_deny  "grep-filter-path config /*/.env.local" "$(gjson "$P/config" '/*/.env.local')"
+for way in config/ ./config src/../config config//; do
+  expect_deny "grep-filter-path $way config/.env.local" "$(gjson "$way" 'config/.env.local')"
+  expect_deny "grep-filter-path $way /config/.env*" "$(gjson "$way" '/config/.env*')"
+done
+expect_allow "grep-filter-path config /src/**" "$(gjson config '/src/**')"
+# "**" between slashes stands for zero, one or more folders, also in {a,b}.
+# The secret is git-ignored at each depth. "*" and "***" are exactly one folder.
+for at in g g/one g/one/two; do
+  mkdir -p "$P/$at"; printf 'K=v\n' > "$P/$at/.env"
+  for way in . g/; do
+    expect_deny  "grep-globstar $at $way g/**/.env" "$(gjson "$way" 'g/**/.env')"
+    expect_deny  "grep-globstar $at $way /g/**/**/.env*" "$(gjson "$way" '/g/**/**/.env*')"
+    expect_deny  "grep-globstar $at $way {g/**/.env,*.md}" "$(gjson "$way" '{g/**/.env,*.md}')"
+    expect_allow "grep-globstar $at $way g/**/*.ts" "$(gjson "$way" 'g/**/*.ts')"
+    expect_allow "grep-globstar $at $way src/**/.env" "$(gjson "$way" 'src/**/.env')"
+    expect_allow "grep-globstar $at $way g/**/x.env" "$(gjson "$way" 'g/**/x.env')"
+  done
+  rm "$P/$at/.env"
+done
+# A leading "**" is no folder too: here the only ".env" is in the top folder.
+for glob in '**/**/.env' '/**/**/.env' '**/**/**/.env' '{**/**/.env,*.md}'; do
+  expect_deny "grep-globstar leading $glob" "$(gjson . "$glob")"
+done
+expect_allow "grep-globstar leading **/**/*.ts" "$(gjson . '**/**/*.ts')"
+printf 'K=v\n' > "$P/g/one/two/.env"
+expect_deny  "grep-globstar two gaps"   "$(gjson . 'g/**/one/**/two/**/.env')"
+expect_allow "grep-globstar wrong order" "$(gjson . 'g/**/two/**/one/**/.env')"
+expect_deny  "bash-rg-globstar" "$(json Bash command "rg --hidden -g 'g/one/two/**/.en*' KEY")"
+# An exclude with a folder never counts, so it cannot hide a secret that is read.
+printf '!g/one/two/.env\n' >> "$P/.gitignore"
+expect_deny  "grep-globstar exclude elsewhere" "$(gjson g '!src/**/.env')"
+expect_deny  "grep-globstar exclude (conservative)" "$(gjson g '!g/**/.env')"
+# Claude Code's Grep splits its filter at white space, and at commas outside a
+# closed {}. The last filter that matches wins. Seen in the real tool, 2.1.358,
+# driven by a fake local API. Here .env is git-ignored; naming it still reads it.
+mkdir -p "$P/m/old build"; printf 'K=v\n' | tee "$P/m/.env" "$P/m/old build/.env" > "$P/m/a.md"
+while read -r want glob; do
+  glob="$(printf '%b' "$glob")"
+  for way in m "m/old build"; do expect_"$want" "grep-list $way: $glob" "$(gjson "$way" "$glob")"; done
+done <<'EOF'
+deny *.md .env
+deny *.md,.env
+deny *.md, .env
+deny .env *.md
+deny !*.md .env
+deny !*.md,.env
+deny !.env .env
+deny *.md\t.env
+deny *.md\n.env
+deny *.md\0302\0240.env
+deny *.md,,.env,
+deny *.md /m/**
+deny *.{md,txt},.env
+deny {*.md,*.txt} {.env,x}
+deny [{],.env
+deny {*.md,.env
+deny *.md},.env
+deny *.ts m/**/.env
+allow *.md *.txt
+allow *.md,*.txt
+allow *.{md,txt},*.ts
+allow *.md !.env
+allow * !.env
+allow *,!.env*
+allow .env* !.env
+allow !*.md !.env*
+allow !.env,x
+allow *.md /src/**
+allow *.md
+EOF
+# One filter from another agent is not a list: "!x !y" there leaves out nothing.
+printf '!m/.env\n!m/old build/.env\n' >> "$P/.gitignore"
+while read -r want glob; do expect_"$want" "grep-literal $glob" "$(ljson m "$glob")"; done <<'EOF'
+deny !*.md !.env
+deny !*.md,!.env
+deny !.env,x
+deny !.env x
+deny .env
+deny {*.md,.env}
+allow *.md .env
+allow *.md,.env
+allow !.env
+EOF
+expect_deny  "grep-literal space at the end" "$(ljson m '.env ')" # rg drops it
+expect_deny  "grep-literal only a space" "$(ljson "m/old build" ' ')"
+expect_deny  "grep-list exclude leaves the other" "$(gjson "$P/m/old build" '!*.md,!x')"
+expect_allow "grep-list both left out" "$(gjson m '!*.md,!.env')"
+expect_allow "grep-literal folder with a space" "$(ljson "m/old build" '/m/old build/*.md')"
+expect_deny  "grep-literal folder with a space, secret" "$(ljson "m/old build" '/m/old build/.e*')"
+# A shell rg: "/x" counts from the folder where rg runs.
+expect_deny  "bash-rg-root-glob"        "$(json Bash command "rg --hidden -g '/m/**' KEY")"
+expect_deny  "bash-rg-root-glob ="      "$(json Bash command "rg --hidden --glob=/m/** KEY m")"
+expect_deny  "bash-rg-root-glob after cd" "$(json Bash command "cd m && rg --hidden -g '/old build/*' KEY")"
+expect_deny  "bash-rg-root-glob second" "$(json Bash command "rg --hidden -g '*.ts' -g '/m/.en*' KEY")"
+expect_allow "bash-rg-root-glob safe"   "$(json Bash command "rg --hidden -g '/src/**' KEY")"
+expect_allow "bash-rg-root-glob names"  "$(json Bash command "rg --hidden -g '/m/*.md' KEY")"
+expect_deny  "bash-rg-root-exclude (conservative)" "$(json Bash command "rg --hidden -g '!/m/**' KEY m")"
+rm -rf "$P/m"
+# Names in a filter are never expanded from the folder where the hook runs.
+printf 'K=v\n' > "$P/zero.env"
+expect_deny  "grep-brace names are not expanded" "$(gjson g '{*.env,*.md}')"
+# Many "**" in one filter stay fast: each part is compared once per folder.
+many="$(gjson g "g$(printf '/**/*%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20)/.env")"
+SECONDS=0; expect_allow "grep-globstar 20 gaps" "$many"
+if [ "$SECONDS" -lt 5 ]; then echo "ok - grep-globstar is fast"; else echo "FAIL - grep-globstar took ${SECONDS}s"; fails=$((fails+1)); fi
+rm -rf "$P/g" "$P/zero.env"
+# Git-ignored secrets: "!x" does not read them, "/x" names and reads them.
+while read -r want glob; do expect_"$want" "grep-filter-ignored $glob" "$(gjson . "$glob")"; done <<'EOF'
+allow !*.md
+allow !.env
+allow /src/*.ts
+deny /.env
+deny /config/.env.local
+EOF
 # Review round 3: fail closed where the tools could disagree.
 printf '!.env\n' > "$P/.ignore"
 expect_deny  grep-rgignore-present "$(json Grep pattern "KEY")"

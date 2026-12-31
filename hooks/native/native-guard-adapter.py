@@ -165,8 +165,21 @@ def antigravity_events(event):
     root, globs = absolute(text(args, "SearchPath"), cwd), args.get("Includes") or [""]
     if not isinstance(globs, list) or not all(isinstance(g, str) for g in globs):
         raise Blocked("AGF guard: Includes is not a list of names; input format not supported")
-    return [(SECRET_GUARD, {"tool_name": "Grep", "tool_input": {"path": root, "glob": g}, "cwd": cwd})
-            for g in globs]
+    return [(SECRET_GUARD, {"tool_name": "Grep", "tool_input": {"path": root, "glob": g, "literal": "1"}, "cwd": cwd})
+            for g in together(globs)]
+
+
+def together(globs):
+    """Filters of one search as single globs; the guard blocks if any reads a secret.
+
+    With a plain name in the list only named files are read, so "!x" can be left
+    out. A list of "!x" only is joined to "!{x,y}", or a lone "!x" would block a
+    search that another one keeps safe.
+    """
+    named = [g for g in globs if not g.startswith("!")]
+    if named or len(globs) < 2 or any(c in g for g in globs for c in "{},"):
+        return named or globs
+    return ["!{" + ",".join(g[1:] for g in globs) + "}"]
 
 
 # --- running the guards -----------------------------------------------------

@@ -7,7 +7,7 @@
 One command from your project folder (it also fills what it can detect and runs the check):
 
 ```bash
-f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.0/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.1/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)
 ```
 
 Or copy only, from a framework clone:

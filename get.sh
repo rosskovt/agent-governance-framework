@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # get.sh — one-command Beginner install of the Agent Governance Framework.
 #
-#   f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.0/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)
+#   f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.1/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)
 #
 # Run it inside your project folder (a git repo). It:
 #   1. downloads the framework at the pinned tag into a temp folder (removed after),
@@ -29,7 +29,7 @@ set -euo pipefail
 # bash 5.2+: keep "&" literal in ${var//pat/rep} (bash 3.2 has no such option).
 shopt -u patsub_replacement 2>/dev/null || true
 
-AGF_VERSION="v0.7.0"
+AGF_VERSION="v0.7.1"
 AGF_URL="https://github.com/rosskovt/agent-governance-framework"
 
 say()  { printf '%s\n' "$*"; }

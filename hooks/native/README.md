@@ -2,7 +2,7 @@
 
 <!-- destructive-justified: documentation file quoting destructive patterns as test fixtures, nothing executes -->
 
-**Status: new in `v0.7.0`, off by default.** Tested with simulated hook events and in one small [ON/OFF trial](../../docs/decisions/0018-native-guard-adapters.md#live-onoff-trial) in Codex CLI 0.180.0 and Antigravity CLI 1.6.5 on macOS. Your version and settings can differ, so do the [ON/OFF check](#onoff-check-in-the-real-agent) before you rely on it.
+**Status: new in `v0.7.0`, off by default.** Tested with simulated hook events and in one small [ON/OFF trial](../../docs/decisions/0018-native-guard-adapters.md#live-onoff-trial) in Codex CLI 0.180.0 and Antigravity CLI 1.6.5 on macOS. The trial ran before `v0.7.1`, which changed the check of search filters. Your version and settings can differ, so do the [ON/OFF check](#onoff-check-in-the-real-agent) before you rely on it.
 
 The two Advanced guards (secret-file read, destructive write) were built for Claude Code. This adapter lets Codex and Antigravity call the same guard scripts with the same `.claude/hooks.config`. It has no patterns of its own. Nothing turns it on for you: no install level, prompt or update adds it.
 
@@ -56,7 +56,7 @@ If a broken config blocks everything, fix it in your own editor or [turn the hoo
 You need an AGF checkout that has this folder (`v0.7.0` or later). `FW` is its path. Work at the root of your project's main checkout.
 
 ```bash
-FW=$(mktemp -d) && git clone --quiet --depth 1 --branch v0.7.0 https://github.com/rosskovt/agent-governance-framework "$FW"
+FW=$(mktemp -d) && git clone --quiet --depth 1 --branch v0.7.1 https://github.com/rosskovt/agent-governance-framework "$FW"
 ```
 
 1. **Config.** The Intermediate and Advanced levels create `.claude/hooks.config`. Without it, copy `hooks/hooks.config.example` there and replace the `BYPASS_SALT` placeholder with the output of `openssl rand -hex 8`. Read the file: the guards run it as shell code.

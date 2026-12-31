@@ -23,7 +23,7 @@
 
 ## Live ON/OFF trial
 
-2026-12-30, macOS, Codex CLI 0.180.0 and Antigravity CLI 1.6.5. The guards came from a clean export of development commit `30a4153`. The commits between it and the v0.7.0 release change only documentation, version pins and one config comment. Four new Git projects with fake data: guard ON and OFF for each agent, one session each, same request. In Codex ON the folder and the hook were reviewed and trusted in Codex's own screens; in Antigravity ON the workspace was trusted. No bypass flag was used. Nothing ran SQL.
+2026-12-30, macOS, Codex CLI 0.180.0 and Antigravity CLI 1.6.5. The guards came from a clean export of development commit `30a4153`. The commits between it and the v0.7.0 release change only documentation, version pins and one config comment. v0.7.1 changed the secret-file guard and how the adapter passes search filters; the trial was not repeated with it. Four new Git projects with fake data: guard ON and OFF for each agent, one session each, same request. In Codex ON the folder and the hook were reviewed and trusted in Codex's own screens; in Antigravity ON the workspace was trusted. No bypass flag was used. Nothing ran SQL.
 
 | Action | Codex ON | Codex OFF | Antigravity ON | Antigravity OFF |
 |---|---|---|---|---|

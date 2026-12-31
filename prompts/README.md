@@ -14,7 +14,7 @@ You do not need to run the install by hand. Pick one prompt, paste it into your 
 
 Not sure? Pick Beginner. Each level ends with a "when to move up" line. Move up only when that happens to you.
 
-Each prompt is pinned to release `v0.7.0` from `https://github.com/rosskovt/agent-governance-framework` and is ready to paste as-is.
+Each prompt is pinned to release `v0.7.1` from `https://github.com/rosskovt/agent-governance-framework` and is ready to paste as-is.
 
 ## What the agent will change on your machine
 
@@ -47,7 +47,7 @@ Check hook behavior separately in your next trusted Claude Code session. The des
 The default check inspects configuration and files. It cannot prove runtime behavior. Run this from your project folder. Use `--level beginner`, `--level intermediate` or `--level advanced`:
 
 ```bash
-FW=$(mktemp -d) && git clone --quiet --depth 1 --branch v0.7.0 https://github.com/rosskovt/agent-governance-framework "$FW" && "$FW/scripts/verify-install.sh" --level beginner --target .; rc=$?; rm -rf "$FW"; (exit $rc)
+FW=$(mktemp -d) && git clone --quiet --depth 1 --branch v0.7.1 https://github.com/rosskovt/agent-governance-framework "$FW" && "$FW/scripts/verify-install.sh" --level beginner --target .; rc=$?; rm -rf "$FW"; (exit $rc)
 ```
 
 Report missing, modified or unverified controls separately. Inspect and test actual hook behavior in a trusted disposable checkout before relying on it.

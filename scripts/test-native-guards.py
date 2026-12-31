@@ -184,6 +184,20 @@ class OnOff(Base):
             self.assertIsNone(project.call(tool, {key: safe}))
         self.denied(project.call("grep_search", {"SearchPath": str(project.root), "Query": "x",
                                                  "Includes": ["*.md", ".env*"]}), SECRET_DENY)
+        (project.root / "config").mkdir()
+        (project.root / "config/.env").write_text("K=v\n")
+        # Several filters count together: names narrow the search, "!x" leaves x out.
+        for includes, blocked in ((["!*.md"], True), (["/.env"], True), (["!*.md", "!*.txt"], True),
+                                  (["*.md", "/.env"], True), (["!*.md", ".env*"], True), (["!*.{md,txt}", "!a"], True),
+                                  (["!.env*"], False), (["!*.md", "!.env*"], False), (["*.md", "!*.txt"], False),
+                                  (["/*.md"], False), (["*.md", "config/**/.env"], True),
+                                  (["/config/**/.env*"], True), (["config/**/*.md"], False),
+                                  (["src/**/.env"], False), (["!*.md", "!config/**/.env"], True),
+                                  # One entry is one filter here; Claude Code would split it.
+                                  (["!*.md !.env"], True), (["!*.md,!.env"], True), (["*.md .env"], False)):
+            with self.subTest(includes=includes):
+                reason = project.call("grep_search", {"SearchPath": str(project.root), "Query": "x", "Includes": includes})
+                self.denied(reason, SECRET_DENY) if blocked else self.assertIsNone(reason)
         project.setup("disable")
         self.assertIsNone(project.call("read_file", {"Path": env}))
 

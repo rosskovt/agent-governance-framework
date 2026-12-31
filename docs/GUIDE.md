@@ -5,7 +5,7 @@ The full map of the framework. New here? Start with the 30-second install in the
 Manual install from a clone, for reference:
 
 ```bash
-git clone --branch v0.7.0 https://github.com/rosskovt/agent-governance-framework
+git clone --branch v0.7.1 https://github.com/rosskovt/agent-governance-framework
 cd your-project
 ../agent-governance-framework/scripts/install.sh --level 0
 ```

@@ -118,3 +118,4 @@ Same toy project and headless one-prompt runs, prompts taken from branch `v0.3`,
   - The install prompts did not change after the final cold runs above (same SHA-256), so those runs were not repeated.
 - Not tested: on Cursor the longer Beginner prompt, the upgrade from Beginner to Intermediate, the session intake card and the Cursor editor; Windows (not planned for v0.3); the real GitHub URL.
 - `v0.7.0` pins (2026-12-31): only the version in the prompts changed since `v0.6.0`, and `install.sh` did not change. No agent runs were made for this release, only the deterministic install tests, so the runs above still describe the `v0.6.0` prompts.
+- `v0.7.1` pins (2026-12-31): again only the version in the prompts changed, and no agent runs were made.

@@ -30,13 +30,13 @@ Open the root folder of your git repo.
 **A. Ask your AI agent** (Claude Code, Codex, Cursor, or any agent that runs commands). Paste:
 
 ```text
-Install the Agent Governance Framework in this repo. From the repo root, run: `f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.0/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)` Then replace every TBD in the files it marks "added" with what is true in this repo. If it added both CLAUDE.md and AGENTS.md, keep them identical. If it says "Your <file> was kept. Add this line to it", add only that one line to that file. Change no other file. Do not commit.
+Install the Agent Governance Framework in this repo. From the repo root, run: `f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.1/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)` Then replace every TBD in the files it marks "added" with what is true in this repo. If it added both CLAUDE.md and AGENTS.md, keep them identical. If it says "Your <file> was kept. Add this line to it", add only that one line to that file. Change no other file. Do not commit.
 ```
 
 **B. Or run it yourself:**
 
 ```bash
-f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.0/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.1/get.sh -o "$f" && bash "$f"; rc=$?; rm -f "$f"; (exit $rc)
 ```
 
 **Windows** remains untested. WSL or Git Bash may work. The installer uses Bash.
@@ -45,7 +45,7 @@ f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-gover
 
 **Already have a `CLAUDE.md` or `AGENTS.md`?** The installer keeps your file as it is. The check cannot judge your own rules, so it ends with `INSTALL VERIFICATION HAS UNVERIFIED ITEMS`: review those lines yourself. If your file lacks a required instruction, such as reading `SPRINT_STATE.md` first, the check ends with `INSTALL VERIFICATION FAILED` and names what is missing. In both cases the command can exit with code 1. The installer itself never changes your file; the agent prompt above may add the one line that the installer names.
 
-Read it before you run it? `f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.0/get.sh -o "$f" && less "$f" && bash "$f"`
+Read it before you run it? `f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.1/get.sh -o "$f" && less "$f" && bash "$f"`
 
 **Then, one habit:** start every agent session with *"Read SPRINT_STATE.md first."*
 
@@ -93,7 +93,7 @@ See [what the destructive scan does not cover](hooks/README.md#what-the-destruct
 - [Curriculum](curriculum/README.md) — what to do at each level, with the incident behind each rule.
 - [Install prompts](prompts/README.md) — the long paste-in prompts, exactly what each level changes, and uninstall.
 - [Other agents](ADAPTING.md) — Codex, Cursor, Gemini.
-- Check an install again: `f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.0/get.sh -o "$f" && bash "$f" --check; rc=$?; rm -f "$f"; (exit $rc)`
+- Check an install again: `f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/rosskovt/agent-governance-framework/v0.7.1/get.sh -o "$f" && bash "$f" --check; rc=$?; rm -f "$f"; (exit $rc)`
 
 ## License
 
